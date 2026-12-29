@@ -2,7 +2,7 @@
 
 Splat Workbench uses HARFANG 3D to [view and optimize](specifications/GUIDE.md) 3D Gaussian splats in HGS2, PLY, SPLAT or SPZ format. Compare the original and optimized versions from the same viewpoint, then export to HGS2 or PLY. [JSON render jobs](specifications/RENDER_JOBS.md) automate PNG snapshots, image sequences and H.264 video.
 
-**[Record a walkthrough in Splat Workbench 1.3.0](specifications/GUIDE.md#record-a-walkthrough).** Select **Real time** or **Deferred** and click **Record**. Pause to reframe, then resume and click **Stop**. FFmpeg saves a silent 30 fps MP4 at the initial viewport size in `Documents/Splat Workbench/Recordings`. Click the folder icon in the status bar to find the movie.
+**[Record a walkthrough](specifications/GUIDE.md#record-a-walkthrough).** Select **Real time** or **Deferred** and click **Record**. Pause to reframe, then resume and click **Stop**. FFmpeg saves a silent 30 fps MP4 at the initial viewport size in `Documents/Splat Workbench/Recordings`. Click the folder icon in the status bar to find the movie.
 
 **HARFANG 4.0** imports binary `.splat` files with the same right/down/forward (RDF) axes as Gaussian PLY. For a capture already in HARFANG coordinates, choose **Inspector → Source axes → Y up (RUB)** or pass `--splat-axes rub`. See [capture coordinates](documentation/Splat-Workbench.md#binary-splat-coordinates) for JSON jobs and migration.
 
@@ -15,6 +15,10 @@ Press **V** to [fly through a capture](specifications/GUIDE.md#fly-through-a-cap
 **File → Create Gaussian Splat…** [trains a Gaussian PLY](specifications/GUIDE.md#train-a-capture) from calibrated images and sparse points. Full builds include OpenSplat with [Metal on Apple Silicon](specifications/GUIDE.md#full-build-on-apple-silicon) or [CUDA on Windows](specifications/WINDOWS.md#full-windows-build-with-cuda). The viewer stays responsive during training.
 
 The [training CLI for AI agents](documentation/Splat-Workbench.md#training-jobs) accepts an image sequence or a prepared project. Run `--train-example` and `--train-schema` to discover the JSON contract. Jobs can reconstruct cameras, train with OpenSplat, reduce the model, add an optional spherical background and score HARFANG renders against reference images.
+
+## Application version
+
+Edit [version.txt](version.txt) at the repository root. Write one numeric `MAJOR.MINOR.PATCH` value without a `v` prefix. The next build automatically picks it up for the window title, About dialog, macOS app and Windows installer. The [guide generator](res/README.md) reads the same file.
 
 ## Rebuild on Windows
 

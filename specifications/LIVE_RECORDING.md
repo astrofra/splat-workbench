@@ -1,6 +1,6 @@
 # Viewport recording with FFmpeg
 
-Splat Workbench 1.3.0 records interactive navigation as a silent H.264 MP4. See [Record a walkthrough](GUIDE.md#record-a-walkthrough) for setup and controls. [JSON render jobs](RENDER_JOBS.md) remain available for repeatable offline shots.
+Splat Workbench records interactive navigation as a silent H.264 MP4. See [Record a walkthrough](GUIDE.md#record-a-walkthrough) for setup and controls. [JSON render jobs](RENDER_JOBS.md) remain available for repeatable offline shots.
 
 ## Controls
 

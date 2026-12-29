@@ -12,7 +12,7 @@ The script generates [guide.jsx](guide.jsx), asks InDesign to compose the landsc
 
 ## Editing
 
-- Change the English copy in [guide.json](guide.json). Backticks mark controls and command-line parameters. The PDF title uses the version from [CMake](../CMakeLists.txt). InDesign numbers the pages automatically, counting the cover as page 1 without displaying its number.
+- Change the English copy in [guide.json](guide.json). Backticks mark controls and command-line parameters. The PDF title uses the version from [version.txt](../version.txt). InDesign numbers the pages automatically, counting the cover as page 1 without displaying its number.
 - The `training` array adds one page and bookmark per entry. Use `rows` for a reference table, `views` for an annotated figure or `job` for a complete JSON example. The `example_file` option imports an existing job from [examples](../examples). Keep the footer links in sync with the [agent guide](../documentation/Splat-Workbench.md).
 - The Shell and JSON paragraph styles use IBM Plex Mono Light at 88% horizontal scale. The script applies the JSON style to training jobs and inside the shell’s `<<JSON` block. Its GREP rules color keys blue, strings teal and numbers, booleans and null plum. They update as you type. Apply the same paragraph style to new JSON examples in InDesign.
 - Change the page geometry, type styles and PDF settings in [layout.jsxinc](layout.jsxinc). The 840 × 546 pt page matches the viewer window. The script checks fonts, image proportions and overset text before saving.

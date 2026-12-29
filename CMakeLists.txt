@@ -1,5 +1,13 @@
 cmake_minimum_required(VERSION 3.26)
-project(splat_workbench VERSION 1.3.0 LANGUAGES CXX)
+
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/version.txt")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/version.txt" VIEWER_VERSION)
+string(STRIP "${VIEWER_VERSION}" VIEWER_VERSION)
+if(NOT VIEWER_VERSION MATCHES "^[0-9]+[.][0-9]+[.][0-9]+$")
+    message(FATAL_ERROR "version.txt must contain a numeric MAJOR.MINOR.PATCH version.")
+endif()
+project(splat_workbench VERSION "${VIEWER_VERSION}" LANGUAGES CXX)
+message(STATUS "Splat Workbench ${PROJECT_VERSION}")
 
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

@@ -1,6 +1,6 @@
 # HARFANG C++ SDK integration
 
-**Splat Workbench 1.3.0 requires the HARFANG 4.0 C++ SDK and matching tools.** The [Windows x64 guide](WINDOWS.md) covers the DX11 packages, presets and native tests. The [earlier verification results](#4-test-results-and-limitations) document the original SDK integration.
+**Splat Workbench requires the HARFANG 4.0 C++ SDK and matching tools.** The [Windows x64 guide](WINDOWS.md) covers the DX11 packages, presets and native tests. The [earlier verification results](#4-test-results-and-limitations) document the original SDK integration.
 
 ## Boundary between the two projects
 

@@ -143,8 +143,10 @@ def compile_script(content):
         if page.get("figure") == "quality":
             scores = json.loads((IMAGES / "quality.json").read_text(encoding="utf-8"))
             page["result"] = page["result"].format(**scores)
-    cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
-    content["version"] = re.search(r"project\(splat_workbench\s+VERSION\s+([\d.]+)", cmake)[1]
+    version = (ROOT / "version.txt").read_text(encoding="utf-8").strip()
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise SystemExit("version.txt must contain a numeric MAJOR.MINOR.PATCH version.")
+    content["version"] = version
     content["stem"] = STEM
     data = json.dumps(content, ensure_ascii=True, indent=2)
     source = ('#target "indesign"\n'
