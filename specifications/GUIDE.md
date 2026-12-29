@@ -199,7 +199,9 @@ env -u VIEWER_OPENSPLAT "dist/dev/Splat Workbench.app/Contents/MacOS/Splat Workb
 
 ## Notarize a macOS release
 
-[notarize.sh](../notarize.sh) works on a copy of the app in `dist/dev/`. It requires Xcode's command-line tools, a Developer ID Application certificate with its private key and a `notarytool` Keychain profile. It selects the only valid Developer ID Application identity and defaults to the existing `martian-melodies-notary` profile. Set `IDENTITY` to the full certificate name when several are available, or `NOTARY_PROFILE` to use another profile.
+These steps require a local copy of `notarize.sh` at the repository root. Git ignores this script.
+
+The script works on a copy of the app in `dist/dev/`. It requires Xcode's command-line tools, a Developer ID Application certificate with its private key and a `notarytool` Keychain profile. It selects the only valid Developer ID Application identity and defaults to the existing `martian-melodies-notary` profile. Set `IDENTITY` to the full certificate name when several are available, or `NOTARY_PROFILE` to use another profile.
 
 ```sh
 ./notarize.sh --check

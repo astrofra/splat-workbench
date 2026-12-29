@@ -5,4 +5,5 @@
 /examples/inspection/
 /examples/motion/
 /CMakeUserPresets.json
+/notarize.sh
 .DS_Store
