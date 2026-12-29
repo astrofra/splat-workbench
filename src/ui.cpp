@@ -46,6 +46,52 @@ void hint(const char *text) {
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", text);
 }
 
+void saved_file(const Notice &notice, float left, float right, float center_y, float dpi, Action &action) {
+    const float h = ImGui::GetFrameHeight();
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float available = right - left - h - spacing - 5 * dpi;
+    const auto fits = [available](const std::string &text) { return ImGui::CalcTextSize(text.c_str()).x <= available; };
+    const auto label_for = [&](const std::string &path) {
+        const auto full = notice.text + " " + path;
+        if (fits(full)) return full;
+        return fits(path) ? path : std::string{};
+    };
+    auto label = label_for(notice.file);
+    if (label.empty()) label = label_for(hg::CutFilePath(notice.file));
+    if (label.empty() && fits(notice.text)) label = notice.text;
+
+    // Keep the entire visible confirmation clickable, even if only the folder fits.
+    const float width = h + (label.empty() ? 0.f : spacing + ImGui::CalcTextSize(label.c_str()).x + 5 * dpi);
+    ImGui::SetCursorScreenPos({left, center_y - h * .5f});
+    if (ImGui::InvisibleButton("##RevealSavedFile", {width, h})) action = Action::show_saved_file;
+    const bool hovered = ImGui::IsItemHovered();
+    const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+    auto *draw = ImGui::GetWindowDrawList();
+    const auto bg = ImGui::IsItemActive() ? ImGuiCol_ButtonActive : hovered ? ImGuiCol_ButtonHovered : ImGuiCol_Button;
+    draw->AddRectFilled(a, {hovered ? b.x : a.x + h, b.y}, ImGui::GetColorU32(bg), 3 * dpi);
+    const auto p = [&](float x, float y) { return ImVec2(a.x + h * .5f + x * dpi, center_y + y * dpi); };
+    const auto blue = ImGui::GetColorU32(accent);
+    draw->AddRectFilled(p(-8, -6.5f), p(-1, -2), blue, 1.5f * dpi);
+    draw->AddRectFilled(p(-8, -4.5f), p(7, 6), blue, 1.5f * dpi);
+    draw->AddQuadFilled(p(-6, -2), p(9, -2), p(7, 6), p(-8, 6), IM_COL32(122, 207, 255, 255));
+    if (!label.empty())
+        draw->AddText({a.x + h + spacing, center_y - ImGui::GetTextLineHeight() * .5f},
+            ImGui::GetColorU32(ImGuiCol_Text), label.c_str());
+    if (hovered) {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(std::min(550 * dpi, ImGui::GetIO().DisplaySize.x - 24 * dpi));
+#ifdef __APPLE__
+        ImGui::TextColored(accent, "Show in Finder");
+#else
+        ImGui::TextColored(accent, "Open containing folder");
+#endif
+        ImGui::TextUnformatted(notice.file.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+}
+
 std::string fly_keys() {
     std::string keys;
     for (auto key : {hg::K_W, hg::K_A, hg::K_S, hg::K_D}) {
@@ -752,26 +798,37 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
         ImGui::End();
     }
     panel("##Status", 0, size.y - status, size.x, status);
-    ImGui::TextColored(accent, "%s", fly ? "Fly (V)" : capture ? orbit_labels[int(orbit)] : "Forward");
-    ImGui::SameLine();
-    ImGui::TextDisabled("/  %s", bgfx::getRendererName(bgfx::getRendererType()));
-    if (capture && size.x > 560 * dpi) {
+    const bool saved = !doc.notice.file.empty();
+    const bool show_mode = !saved || size.x > 480 * dpi;
+    const bool show_size = capture && size.x > (saved ? 760 : 560) * dpi;
+    const float rate = ImGui::GetIO().Framerate;
+    const bool show_rate = rate > 0 && size.x > (saved ? 620 : 360) * dpi;
+    if (show_mode) {
+        ImGui::TextColored(accent, "%s", fly ? "Fly (V)" : capture ? orbit_labels[int(orbit)] : "Forward");
+        ImGui::SameLine();
+        ImGui::TextDisabled("/  %s", bgfx::getRendererName(bgfx::getRendererType()));
+    }
+    if (show_size) {
         ImGui::SameLine(214 * dpi);
         ImGui::TextDisabled("%d x %d px", hg::GetWidth(viewport), hg::GetHeight(viewport));
     }
-    if (capture && size.x > 760 * dpi) {
+    if (!saved && capture && size.x > 760 * dpi) {
         ImGui::SameLine(350 * dpi);
         ImGui::PushClipRect({350 * dpi, size.y - status}, {size.x - 170 * dpi, size.y}, true);
-        if (!doc.notice.empty()) ImGui::TextUnformatted(doc.notice.c_str());
+        if (!doc.notice.text.empty()) ImGui::TextUnformatted(doc.notice.text.c_str());
         else if (fly) ImGui::TextDisabled("%s or arrows   /   Drag to look   /   Space up   /   X down", fly_keys().c_str());
         else ImGui::TextDisabled("%s   %s splats", doc.show_result ? "Optimized" : "Original",
             format_count(doc.selected()->count).c_str());
         ImGui::PopClipRect();
     }
-    const float rate = ImGui::GetIO().Framerate;
-    if (rate > 0 && size.x > 360 * dpi) {
+    if (show_rate) {
         ImGui::SameLine(size.x - 156 * dpi);
         ImGui::TextDisabled("%.1f ms    %.0f fps", 1000.f / rate, rate);
+    }
+    if (saved) {
+        const float left = show_size ? 350 * dpi : show_mode ? 214 * dpi : style.WindowPadding.x;
+        const float right = size.x - (show_rate ? 170 * dpi : style.WindowPadding.x);
+        saved_file(doc.notice, left, right, size.y - status * .5f, dpi, action);
     }
     ImGui::End();
 

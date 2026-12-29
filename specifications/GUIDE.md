@@ -127,7 +127,10 @@ Scroll up to increase speed or down for fine adjustments. The initial speed scal
 1. Open a capture and choose **Original** or **Optimized**. Frame the shot and resize the window as needed. Hide the inspector in **View** for a wider image. The **Video** menu shows the exact dimensions in pixels.
 2. Select **Real time** to encode as you navigate. If encoding affects navigation, select **Deferred** to store the camera path, background and opacity in memory. In this mode the viewer renders the movie after **Stop**.
 3. Click **Record** and orbit, pan, zoom or fly. Use **Pause** to change the view between shots. **Resume** cuts straight to the new view. The timer excludes pauses.
-4. Click **Stop** and let the progress bar finish. **Video → Open Recordings Folder** opens `Documents/Splat Workbench/Recordings`. Each take gets a new name such as `plant-2026-12-29_14-01-33.mp4`. **Cancel** during export discards only the current take.
+4. Click **Stop** and let the progress bar finish. **Cancel** during export discards only the current take.
+5. Click the folder icon or the **Saved** message in the status bar to open the movie's folder. The full path appears when space permits. Hover over the icon to read the path at any window size. The same shortcut works after exporting HGS2 or PLY.
+
+**Video → Open Recordings Folder** opens `Documents/Splat Workbench/Recordings`. Each take gets a new name such as `plant-2026-12-29_14-01-33.mp4`. The window title shows the capture name and the installed version of Splat Workbench.
 
 ![Recording Houseplant in real time, with the timer, Pause and Stop controls at the top right](screenshots/houseplant-recording.png)
 

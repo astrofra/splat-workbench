@@ -4,6 +4,8 @@
 
 **Build the viewer as a standalone C++14 application.** Build and install the HARFANG C++ SDK first. A separate CMake project then links the viewer against the SDK’s installed `hg::` targets. Conversion tools run as separate processes. HARFANG Studio provides the visual reference.
 
+**Version 1.3.0** shows the version in the window title. After a recording or model export, the status bar shows the saved path as space allows and provides a folder button at every window size.
+
 **Version 1.2.0** adds [interactive video recording](LIVE_RECORDING.md) to the viewport. Record as you navigate or defer rendering until you stop. Both modes support pause, resume and keyboard shortcuts.
 
 **Version 1.1.0** uses the HARFANG 4.0 SDK and tools. Binary [SPLAT imports](../documentation/Splat-Workbench.md#binary-splat-coordinates) default to RDF. The inspector, desktop command line and JSON jobs support a RUB override for Y-up sources.

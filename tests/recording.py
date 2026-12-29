@@ -24,6 +24,9 @@ def record(folder, mode, encoder, success=True):
         return
     match = re.search(rb"Recorder: (\d+)x(\d+) ([\d.]+) active seconds", result.stdout)
     assert match, result.stdout
+    assert re.search(rb"Window: plant\.hgs - Splat Workbench \d+\.\d+\.\d+", result.stdout), result.stdout
+    saved = re.search(rb"Video saved: (.+\.mp4)", result.stdout)
+    assert saved and b"Reveal: " + saved[1] in result.stdout, result.stdout
     return int(match[1]), int(match[2]), float(match[3])
 
 

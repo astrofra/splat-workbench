@@ -11,7 +11,7 @@ void draw_trackball_guide(const hg::iRect &viewport, const Gesture &pointer, flo
 
 enum class Action { none, open, sample, close, frame, reset, toggle_fly, optimize, export_hgs, export_ply, quit,
     locate_trainer, project_folder, training_output, recover_output, record, pause_recording, stop_recording,
-    cancel_recording, show_recordings };
+    cancel_recording, show_recordings, show_saved_file };
 
 struct TrainingDialog {
     TrainingRequest request;

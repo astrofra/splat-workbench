@@ -1,6 +1,6 @@
 # Splat Workbench for AI agents
 
-Splat Workbench 1.2.0 · Render format 1 · Training format 1 · [Illustrated guide for 0.4.0](https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.pdf)
+Splat Workbench 1.3.0 · Render format 1 · Training format 1 · [Illustrated guide for 0.4.0](https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.pdf)
 
 Use this guide with Codex, Claude Code or another agent that can run commands and inspect images. In a checkout, the companion PDF is beside this file in `documentation/`.
 
@@ -8,7 +8,7 @@ In the interactive viewer, **View → Orbit mode** offers **Trackball** for free
 
 ### Interactive video
 
-The **Video** menu records the current viewport to a silent H.264 MP4 at 30 fps using FFmpeg with libx264. **Real time** encodes during navigation. **Deferred** replays the camera path after **Stop**. Press **Cmd+Shift+R** to start or stop and **Cmd+Shift+P** to pause or resume. On Windows use **Ctrl** in place of **Cmd**. **Open Recordings Folder** opens `Documents/Splat Workbench/Recordings`. The output keeps the initial pixel dimensions and excludes the interface. Use [render jobs](#render-motion) for scripted motion or a chosen resolution.
+The **Video** menu records the current viewport to a silent H.264 MP4 at 30 fps using FFmpeg with libx264. **Real time** encodes during navigation. **Deferred** replays the camera path after **Stop**. Press **Cmd+Shift+R** to start or stop and **Cmd+Shift+P** to pause or resume. On Windows use **Ctrl** in place of **Cmd**. **Open Recordings Folder** opens `Documents/Splat Workbench/Recordings`. Click the folder icon next to **Saved** to reveal the movie. The output keeps the initial pixel dimensions and excludes the interface. Use [render jobs](#render-motion) for scripted motion or a chosen resolution.
 
 ### Binary SPLAT coordinates
 

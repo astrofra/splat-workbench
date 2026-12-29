@@ -88,9 +88,10 @@ std::string recordings_directory() {
     return hg::PathJoin(documents, "Splat Workbench", "Recordings");
 }
 
-bool open_recordings_folder(const std::string &path) {
+bool open_output_folder(const std::string &path) {
     const auto folder = path.empty() ? recordings_directory() : hg::GetFilePath(path);
-    if (folder.empty() || (!hg::IsDir(folder.c_str()) && !hg::MkTree(folder.c_str(), 0700))) return false;
+    if (folder.empty()) return false;
+    if (!hg::IsDir(folder.c_str()) && (!path.empty() || !hg::MkTree(folder.c_str(), 0700))) return false;
 #ifdef _WIN32
     return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", hg::utf8_to_wchar(folder).c_str(),
         nullptr, nullptr, SW_SHOWNORMAL)) > 32;

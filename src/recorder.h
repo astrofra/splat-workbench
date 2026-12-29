@@ -53,6 +53,6 @@ private:
 };
 
 std::string recordings_directory();
-bool open_recordings_folder(const std::string &path);
+bool open_output_folder(const std::string &path);
 
 } // namespace viewer

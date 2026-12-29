@@ -17,6 +17,10 @@ enum class Operation { idle, opening, optimizing, exporting, training, recoverin
 
 struct Job;
 
+struct Notice {
+    std::string text, file;
+};
+
 // Only poll() publishes a new scene, on the render thread.
 class Document {
 public:
@@ -48,7 +52,8 @@ public:
     void reset_recipe();
 
     std::unique_ptr<Capture> original, optimized;
-    std::string path, error, notice;
+    std::string path, error;
+    Notice notice;
     hg::GaussianSplatAxes binary_axes = hg::GaussianSplatAxes::RDF;
     size_t source_bytes = 0;
     Recipe recipe, applied;

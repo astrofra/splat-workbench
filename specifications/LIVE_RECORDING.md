@@ -1,6 +1,6 @@
 # Viewport recording with FFmpeg
 
-Splat Workbench 1.2.0 records interactive navigation as a silent H.264 MP4. See [Record a walkthrough](GUIDE.md#record-a-walkthrough) for setup and controls. [JSON render jobs](RENDER_JOBS.md) remain available for repeatable offline shots.
+Splat Workbench 1.3.0 records interactive navigation as a silent H.264 MP4. See [Record a walkthrough](GUIDE.md#record-a-walkthrough) for setup and controls. [JSON render jobs](RENDER_JOBS.md) remain available for repeatable offline shots.
 
 ## Controls
 
@@ -22,7 +22,7 @@ Opening another capture, changing source axes, switching between versions, optim
 
 The movie starts at the current 3D viewport size in physical pixels, including HiDPI scaling. Window resizing and inspector visibility change only the fitted preview. Padding outside that preview, menus, the inspector, the rotation guide, dialogs and the cursor stay outside the movie.
 
-The default location is `Splat Workbench/Recordings` inside the user's Documents folder. On Windows the viewer uses the system Documents known folder, including redirection. **Video → Open Recordings Folder** opens the folder and selects the last saved file on macOS. The name combines the capture stem and local date and time. A numeric suffix avoids collisions.
+The default location is `Splat Workbench/Recordings` inside the user's Documents folder. On Windows the viewer uses the system Documents known folder, including redirection. **Video → Open Recordings Folder** opens the folder and selects the last saved file on macOS. The **Saved** message shows the full path when it fits. Click the folder icon or the message to reveal the movie. The name combines the capture stem and local date and time. A numeric suffix avoids collisions.
 
 FFmpeg runs as an external process. Set `VIEWER_FFMPEG` to an absolute path or install it on `PATH`. The macOS application also searches `/opt/homebrew/bin` and `/usr/local/bin`. Both capture modes launch the encoder at the start to detect a missing executable immediately. Only the worker writes to its input pipe.
 
@@ -65,7 +65,7 @@ work="$(mktemp -d)"
 python3 tests/recording.py "$viewer"
 ```
 
-With GPU tests and Python enabled, CTest runs [recording](../tests/recording.py). The live test clicks the toolbar buttons when they are visible. The deferred test uses keyboard shortcuts. Both pause, resize the window, resume and stop. With FFmpeg, libx264 and ffprobe available, the test probes both movies and decodes every frame. It checks timing, dimensions, motion, color metadata, borders, absence of the pause-only background, existing files and temporary-file cleanup. Failure cases include an unavailable executable and an early encoder exit on macOS.
+With GPU tests and Python enabled, CTest runs [recording](../tests/recording.py). The live test clicks the toolbar buttons when they are visible. The deferred test uses keyboard shortcuts. Both pause, resize the window, resume and stop. They check the window title and click the folder icon in wide and compact layouts, verifying the target without launching a file manager. With FFmpeg, libx264 and ffprobe available, the test probes both movies and decodes every frame. It checks timing, dimensions, motion, color metadata, borders, absence of the pause-only background, existing files and temporary-file cleanup. Failure cases include an unavailable executable and an early encoder exit on macOS.
 
 On macOS arm64 with Metal, the installed viewer produced 37 frames at 1752 × 1358 in each mode. Both MP4 files decoded to the end. A separate test with a stalled encoder triggered the write timeout and left no partial movie.
 

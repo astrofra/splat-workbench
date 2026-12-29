@@ -34,7 +34,7 @@
 namespace {
 
 using namespace viewer;
-const char title[] = "Splat Workbench";
+const char title[] = "Splat Workbench " VIEWER_VERSION;
 
 struct Options {
     std::string file, screenshot, colmap_project, record_test_dir;
@@ -202,6 +202,7 @@ std::string render_error(const hg::SceneGaussianSplatRenderContext &context) {
 // Exercise the toolbar and shortcuts without sending system-wide input.
 struct RecordingSmoke {
     bool paused_once = false;
+    int saved_frames = 0;
     Recorder::Time pause_started;
     hg::MouseState click{};
 
@@ -212,6 +213,19 @@ struct RecordingSmoke {
         if (click.button[hg::MB_0]) {
             click.button.reset();
             pointer = click;
+            return keys;
+        }
+        if (!recorder.last_file.empty()) {
+            ++saved_frames;
+            if (saved_frames == 1) hg::SetWindowClientSize(window, recorder.deferred ? 360 : 1200, 600);
+            if (saved_frames == 5) {
+                // Click the folder once the resize has settled, in both wide and compact layouts.
+                const int x = w > 760 * ui.dpi ? 362 : w > 480 * ui.dpi ? 226 : 24;
+                click.x = int(x * ui.dpi / scale.x);
+                click.y = int(16 * ui.dpi / scale.y);
+                click.button[hg::MB_0] = true;
+                pointer = click;
+            }
             return keys;
         }
         const auto now = Recorder::Clock::now();
@@ -323,6 +337,11 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         const bool loaded = completed == Operation::opening;
         if (loaded) {
             hg::SetWindowTitle(window, hg::CutFilePath(doc.path) + " - " + title);
+            if (options.smoke) {
+                std::string caption;
+                hg::GetWindowTitle(window, caption);
+                std::cout << "Window: " << caption << '\n';
+            }
             if (options.reduce) {
                 doc.recipe.max_splats = 50000;
                 doc.optimize();
@@ -349,6 +368,13 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             recording_smoke.input(frames, recorder, ui, window, pointer, w, h, mouse_scale) : keyboard.GetState();
         hg::ImGuiBeginFrame(w, h, dt, pointer, keys, mouse_scale);
         auto action = ui.draw(doc, context, recorder);
+        if (test_recording && action == Action::show_saved_file) {
+            // Verify the target without launching Finder or Explorer in automated tests.
+            std::cout << "Reveal: " << doc.notice.file << '\n';
+            result = doc.notice.file == recorder.last_file && !recorder.last_file.empty() ? 0 : 1;
+            quit = true;
+            action = Action::none;
+        }
         const auto &io = ImGui::GetIO();
         const bool popup = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);
         if ((focused || test_recording) && !popup && !io.WantCaptureKeyboard && !io.WantTextInput) {
@@ -412,7 +438,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         } else if (action == Action::export_ply || action == Action::export_hgs) {
             save_dialog(doc, action == Action::export_ply);
         } else if (action == Action::record && doc.original && !doc.busy() && !recorder.active()) {
-            doc.notice.clear();
+            doc.notice = {};
             recorder.start(doc.path, hg::GetWidth(ui.viewport), hg::GetHeight(ui.viewport), options.record_test_dir);
             if (!recorder.active()) doc.error = recorder.error;
         } else if (action == Action::pause_recording) {
@@ -424,8 +450,9 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
                           << recorder.seconds() << " active seconds\n";
         } else if (action == Action::cancel_recording) {
             recorder.cancel();
-        } else if (action == Action::show_recordings) {
-            if (!open_recordings_folder(recorder.last_file)) doc.error = "Cannot open the Recordings folder.";
+        } else if (action == Action::show_recordings || action == Action::show_saved_file) {
+            const auto &file = action == Action::show_recordings ? recorder.last_file : doc.notice.file;
+            if (!open_output_folder(file)) doc.error = "Cannot open the output folder.";
         } else if (action == Action::quit) {
             if (recorder.active()) {
                 close_after_save = true;
@@ -509,20 +536,18 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         hg::ImGuiEndFrame(next);
         if (frames == 5 && !options.screenshot.empty() && !doc.busy())
             bgfx::requestScreenShot(BGFX_INVALID_HANDLE, options.screenshot.c_str());
+        if (recording_smoke.saved_frames == 4 && !options.screenshot.empty())
+            bgfx::requestScreenShot(BGFX_INVALID_HANDLE, (options.screenshot + "-saved").c_str());
         const bool discarded = recorder.state() == RecordingState::canceling;
         if (recorder.poll(bgfx::frame())) {
             if (!recorder.error.empty()) {
                 doc.error = recorder.error;
                 std::cerr << doc.error << '\n';
                 close_after_save = false;
-            } else if (discarded) doc.notice = "Video export canceled";
+            } else if (discarded) doc.notice = {"Video export canceled", {}};
             else {
-                doc.notice = "Saved " + hg::CutFilePath(recorder.last_file);
+                doc.notice = {"Saved", recorder.last_file};
                 std::cout << "Video saved: " << recorder.last_file << '\n';
-            }
-            if (test_recording && doc.error.empty() && !discarded) {
-                result = 0;
-                quit = true;
             }
             if (close_after_save) quit = true;
         }
@@ -531,6 +556,10 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         ++frames;
         if (options.smoke) {
             if (smoke_failed && (options.screenshot.empty() || frames >= 8)) break;
+            if (recording_smoke.saved_frames > 6) {
+                std::cerr << "The saved file's folder button did not respond.\n";
+                break;
+            }
             if (test_recording) continue;
             if (frames == 9) hg::SetWindowClientSize(window, 900, 600);
             if (frames == 16) {

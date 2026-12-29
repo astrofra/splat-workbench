@@ -262,7 +262,7 @@ Document::~Document() {
 void Document::start(Operation operation, const std::string &file, const std::string &project, hg::GaussianSplatAxes axes) {
     if (busy() || (operation != Operation::opening && !original)) return;
     error.clear();
-    notice.clear();
+    notice = {};
     auto task = std::make_unique<Job>();
     task->operation = operation;
     task->colmap_project = project;
@@ -293,7 +293,7 @@ void Document::launch(std::unique_ptr<Job> task) {
 void Document::train(const TrainingRequest &r) {
     if (busy() || recovery) return;
     error.clear();
-    notice.clear();
+    notice = {};
     training_summary.clear();
     last_training = {};
     auto task = std::make_unique<Job>();
@@ -347,7 +347,7 @@ void Document::close() {
     path.clear();
     colmap_project.clear();
     binary_axes = hg::GaussianSplatAxes::RDF;
-    notice.clear();
+    notice = {};
     error.clear();
     show_result = false;
     has_training_view = false;
@@ -387,7 +387,7 @@ Operation Document::poll(float aspect) {
     auto completed = std::move(job);
     completed->worker.join();
     if (completed->canceled) {
-        notice = "Canceled";
+        notice = {"Canceled", {}};
         return Operation::idle;
     }
     if (completed->operation == Operation::training) {
@@ -402,10 +402,10 @@ Operation Document::poll(float aspect) {
             completed->source = completed->destination;
             completed->operation = Operation::opening;
             const auto &result = *completed->next;
-            notice = "Trained " + format_count(result.count) + " splats   /   SH " + std::to_string(result.degree) +
+            notice.text = "Trained " + format_count(result.count) + " splats   /   SH " + std::to_string(result.degree) +
                 "   /   " + std::to_string(int(seconds)) + " s";
-            if (!last_training.backend.empty()) notice += "   /   " + last_training.backend;
-            training_summary = notice + "\n" + completed->destination;
+            if (!last_training.backend.empty()) notice.text += "   /   " + last_training.backend;
+            training_summary = notice.text + "\n" + completed->destination;
             if (result.count > uint32_t(completed->request->budget))
                 training_summary += "\nThe trainer exceeded the budget. Use Optimize to reduce the capture.";
         }
@@ -419,7 +419,7 @@ Operation Document::poll(float aspect) {
             error = "Cannot save the export. Choose a new filename in a writable folder.";
             return Operation::idle;
         }
-        notice = "Saved " + hg::CutFilePath(completed->destination);
+        notice = {"Saved", completed->destination};
         if (completed->operation == Operation::recovering) discard_recovered();
     } else {
         completed->next->attach(aspect);
