@@ -40,13 +40,14 @@ int main(int argc, char **argv) {
     orbit.Update(false, false, 200, 200, 0, 0, 1, 800, 600);
     CHECK(orbit.distance < distance);
     orbit.Update(true, false, 300, 240, 20, 10, 0, 800, 600);
-    CHECK(std::abs(orbit.orientation.w) < 1.f);
+    CHECK(std::abs(orbit.orientation.y) < 1.f);
     orbit.Update(false, true, 300, 240, 20, 10, 0, 800, 600);
     CHECK(orbit.target.x != camera.center.x);
     camera.frame(1.5f, false);
-    CHECK(orbit.target.x == camera.center.x && std::abs(orbit.orientation.w) < 1.f);
+    CHECK(orbit.target.x == camera.center.x && std::abs(orbit.orientation.y) < 1.f);
     camera.frame(1.5f, true);
-    CHECK(orbit.distance == distance && orbit.orientation.w == 1.f);
+    CHECK(orbit.distance == distance && hg::GetT(orbit.ComputeWorld()).z > camera.center.z);
+    CHECK(camera.view(1.5f).proj.m[0][0] < 0.f);
     CHECK(viewer::open_capture(active, argv[1], 1.5f, error));
     CHECK(error.empty() && active->resources.gaussian_splats.GetCount() == 1);
     std::cout << "SDK loaded " << active->count << " splats. Camera and document tests passed.\n";

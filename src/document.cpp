@@ -362,7 +362,6 @@ void Document::training_view() {
     first_camera.min_distance = std::min(camera.radius, first_camera.distance) * 0.01f;
     first_camera.max_distance = std::max(camera.radius * 100.f, first_camera.distance * 2.f);
     camera.orbit = first_camera;
-    camera.colmap_view = true;
     camera.fov = first_fov;
 }
 

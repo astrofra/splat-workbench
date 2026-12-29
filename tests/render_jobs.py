@@ -67,14 +67,25 @@ def calibrated_view(cwd):
     (cwd / "projection.ply").write_bytes(header.encode() + vertices)
     camera = {"eye": [0, 0, 0], "target": [0, 0, 5], "up": [0, -1, 0], "flip_x": True,
               "intrinsics": [.8, .9, .3, .65]}
+    front = {"eye": [0, 0, 10], "target": [0, 0, 5], "intrinsics": [.8, .9, .5, .5]}
     job = {"input": "projection.ply", "output_dir": "calibrated", "width": 256, "height": 200,
-           "background": [0, 0, 0], "clip": [.01, 100], "camera": camera, "shots": [{"name": "view"}]}
+           "background": [0, 0, 0], "clip": [.01, 100], "camera": camera,
+           "shots": [{"name": "view"}, {"name": "front", "camera": front},
+                     {"name": "reverse", "camera": dict(front, flip_x=False)}]}
     report = run(cwd, "--render", "-", data=json.dumps(job))
-    frame = json.loads(Path(report["manifest"]).read_bytes())["frames"]["view"][0]
+    frames = json.loads(Path(report["manifest"]).read_bytes())["frames"]
+    frame = frames["view"][0]
     assert frame["flip_x"] and frame["up"] == camera["up"] and len(frame["intrinsics"]) == 4
     left, top, right, bottom = frame["bounds_px"]
     assert abs((left + right) / 2 - 256 * (.3 + .8 * .5 / 5)) < 1
     assert abs((top + bottom) / 2 - 200 * (.65 - .9 * .25 / 5)) < 1
+    # From +Z the RDF test point must be on the right and below center.
+    for name, sign in (("front", 1), ("reverse", -1)):
+        view = frames[name][0]
+        assert view["flip_x"] == (sign == 1)
+        left, top, right, bottom = view["bounds_px"]
+        assert abs((left + right) / 2 - 256 * (.5 + sign * .8 * .5 / 5)) < 1
+        assert abs((top + bottom) / 2 - 200 * (.5 + .9 * .25 / 5)) < 1
 
     # The same asymmetric point in either headerless source frame must project at the same pixel.
     for axes, sign in (("rdf", -1), ("rub", 1)):
@@ -132,6 +143,7 @@ def snapshots(cwd):
     assert sorted(f.name for f in (output / "orbit").iterdir()) == ["000000.png", "000001.png", "000002.png"]
     assert original == (output / "orbit/000000.png").read_bytes()
     assert original != (output / "orbit/000002.png").read_bytes()
+    assert frames["orbit"][0]["eye"][2] > report["capture"]["center"][2]
     assert frames["orbit"][1]["eye"][0] > 0 and abs(frames["orbit"][2]["eye"][2]) < 0.001
     run(cwd, "--render", str(config), code=1)
     assert original == (output / "color.png").read_bytes()
@@ -143,13 +155,13 @@ def snapshots(cwd):
     run(cwd, "--render", "-", data=json.dumps(job))
     assert (cwd / "replay/same.png").read_bytes() == (output / "orbit/000001.png").read_bytes()
 
-    # At yaw 90 the camera looks along -X. A pixel above and right of center points towards +Y and +Z.
+    # At yaw 90 the camera looks along -X. Screen right is -Z in a RUB project.
     helper = Path(__file__).resolve().parents[1] / "examples/refocus.py"
     aimed = subprocess.check_output([sys.executable, str(helper), report["manifest"], "orbit",
                                      "178", "89", "detail", "--frame", "2"], cwd=cwd, timeout=10)
     camera = json.loads(aimed)["camera"]
     assert camera["eye"] == frames["orbit"][2]["eye"] and camera["fov"] == 30
-    assert camera["target"][1] > 0 and camera["target"][2] > 0
+    assert camera["flip_x"] and camera["target"][1] > 0 and camera["target"][2] < 0
     detail = run(cwd, "--render", "-", data=aimed.decode("utf-8"))
     assert len(detail["outputs"]) == 4 and all(s["blank_frames"] == 0 for s in detail["outputs"])
 

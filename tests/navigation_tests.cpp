@@ -69,19 +69,21 @@ int main() {
     for (auto mode : {viewer::OrbitMode::trackball, viewer::OrbitMode::turntable_y, viewer::OrbitMode::turntable_z}) {
         for (bool inertia : {false, true}) {
             for (bool panning : {false, true}) {
-                for (float dy : {-6.f, 6.f}) {
+                for (auto delta : {hg::Vec2(-6, 0), hg::Vec2(6, 0), hg::Vec2(0, -6), hg::Vec2(0, 6)}) {
                     viewer::Camera view;
                     view.motion.set_orbit(view.orbit, mode);
                     view.frame(800.f / 600.f, true);
                     const auto front = view.orbit.target - hg::Rotate(view.orbit.orientation, hg::Vec3::Front) * .5f;
-                    viewer::Gesture drag{400, 300, 0, dy, 0, 800, 600, !panning, panning};
-                    drag.map_from_screen(false, false);
+                    viewer::Gesture drag{400, 300, delta.x, delta.y, 0, 800, 600, !panning, panning};
+                    drag.map_from_screen(view.flip_x, false);
                     if (!panning && mode == viewer::OrbitMode::trackball) drag.anchor_orbit();
                     for (int i = 0; i < 4; ++i)
                         view.motion.update(view.orbit, drag, 1.f / 60.f, inertia, view.fov);
                     const auto eye = hg::GetT(view.orbit.ComputeWorld());
                     const auto local = hg::Rotate(hg::Inverse(view.orbit.orientation), front - eye);
-                    CHECK(local.y * dy < 0.f && near(local.x, 0.f));
+                    const float screen_x = local.x * view.view(800.f / 600.f).proj.m[0][0];
+                    if (delta.x) CHECK(screen_x * delta.x > 0.f && near(local.y, 0.f));
+                    else CHECK(local.y * delta.y < 0.f && near(screen_x, 0.f));
                 }
             }
         }
@@ -89,13 +91,13 @@ int main() {
 
     // Dragging right along the top edge rolls the subject clockwise.
     viewer::Gesture rim_drag{400, 60, 8, 0, 0, 800, 600, true, false};
-    rim_drag.map_from_screen(false, false);
+    rim_drag.map_from_screen(viewer::Camera::flip_x, false);
     rim_drag.anchor_orbit();
     Fixture roll;
     roll.step(rim_drag, 2, false);
-    CHECK(roll.camera.orientation.z > 0.f);
+    CHECK(roll.camera.orientation.z < 0.f);
     auto look = orbit;
-    look.map_from_screen(true, true);
+    look.map_from_screen(viewer::Camera::flip_x, true);
     CHECK(look.dx == -orbit.dx && look.dy == orbit.dy);
 
     for (auto mode : {viewer::OrbitMode::turntable_y, viewer::OrbitMode::turntable_z}) {
@@ -347,6 +349,23 @@ int main() {
         CHECK(f.camera.target == moving.camera.target && f.camera.orientation == moving.camera.orientation);
     }
 
+    // Reset and Frame All must keep world +X on the right in each orbit mode.
+    for (auto mode : {viewer::OrbitMode::trackball, viewer::OrbitMode::turntable_y, viewer::OrbitMode::turntable_z}) {
+        viewer::Camera view;
+        view.motion.set_orbit(view.orbit, mode);
+        for (bool reset : {true, false, true}) {
+            view.frame(1.f, reset);
+            const auto world = view.orbit.ComputeWorld();
+            const auto projection = view.view(1.f).proj;
+            CHECK(hg::GetX(world).x * projection.m[0][0] > 0.f);
+            const auto right = hg::Rotate(view.orbit.orientation, movement({hg::K_D}, view.flip_x));
+            CHECK(near(right.x, 1.f));
+            if (mode != viewer::OrbitMode::turntable_z) {
+                CHECK(hg::GetT(world).z > view.center.z && hg::GetY(world).y > 0.f);
+            }
+        }
+    }
+
     // COLMAP reverses screen X after a half turn around the optical axis.
     Fixture colmap;
     colmap.camera.orientation = hg::Quaternion(0, 0, 1, 0);
@@ -361,7 +380,7 @@ int main() {
     for (int i = 0; i < 30; ++i) camera.motion.update(camera.orbit, travel, 0.1f, true, camera.fov);
     float znear, zfar;
     hg::ExtractZRangeFromPerspectiveProjectionMatrix(camera.view(1.f).proj, znear, zfar);
-    const auto depth = -hg::GetT(camera.orbit.ComputeWorld()).z;
+    const auto depth = hg::GetT(camera.orbit.ComputeWorld()).z;
     CHECK(znear < depth - camera.radius && zfar > depth + camera.radius);
     camera.frame(1.f, false);
     CHECK(!camera.motion.flying() && near(camera.orbit.distance, fit));
@@ -370,6 +389,7 @@ int main() {
     for (bool inertia : {false, true}) {
         viewer::Camera view;
         view.frame(1.f, true);
+        const auto initial_view = view.orbit.orientation;
         CHECK(!view.motion.flying());
         view.motion.toggle_fly(view.orbit);
         auto step = [&](const viewer::Gesture &input) {
@@ -381,18 +401,19 @@ int main() {
         moving_turn.move = movement({hg::K_W}); // physical Z on AZERTY
         step(moving_turn);
         step(moving_turn);
-        CHECK(view.orbit.orientation != hg::Quaternion::Identity);
+        CHECK(view.orbit.orientation != initial_view);
         view.frame(1.f, true);
         step(idle);
         CHECK(view.motion.flying() && near(view.motion.fly_speed(), speed));
-        CHECK(view.orbit.orientation == hg::Quaternion::Identity && view.orbit.target == view.center);
+        CHECK(view.orbit.orientation == initial_view && view.orbit.target == view.center);
         auto forward = idle;
         forward.move = movement({hg::K_W});
         step(forward);
-        CHECK(view.orbit.target.z > view.center.z && near(view.orbit.target.x, view.center.x));
+        CHECK(view.orbit.target.z < view.center.z && near(view.orbit.target.x, view.center.x));
         step(orbit);
         step(orbit);
         Fixture fresh;
+        fresh.camera.orientation = initial_view;
         fresh.navigation.toggle_fly(fresh.camera);
         fresh.step(orbit, 2, inertia);
         CHECK(view.orbit.orientation == fresh.camera.orientation);

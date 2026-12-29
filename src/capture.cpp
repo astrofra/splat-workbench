@@ -12,10 +12,10 @@ namespace viewer {
 void Camera::frame(float aspect, bool reset_orientation) {
     if (reset_orientation) {
         fov = vertical_fov;
-        colmap_view = false;
-        orbit.orientation = motion.orbit_mode() == OrbitMode::turntable_z
-            ? hg::QuaternionFromAxisAngle(hg::Pi * .5f, hg::Vec3::Right)
-            : hg::Quaternion::Identity;
+        // Front of a RUB project: eye on +Z, looking down -Z with +Y up.
+        orbit.orientation = hg::Quaternion(0, 1, 0, 0);
+        if (motion.orbit_mode() == OrbitMode::turntable_z)
+            orbit.orientation = hg::QuaternionFromAxisAngle(hg::Pi * .5f, hg::Vec3::Right) * orbit.orientation;
         // Reset View restores the pose without changing the selected controls.
         motion.align_view(orbit);
     } else {
@@ -35,9 +35,7 @@ hg::ViewState Camera::view(float aspect) const {
     const float depth = std::max(0.f, hg::Dot(center - hg::GetT(world), hg::GetZ(world)));
     auto state = hg::ComputePerspectiveViewState(world, fov,
         std::max(radius * 0.0005f, depth - 2.f * radius), depth + 4.f * radius, {aspect, 1.f});
-    // COLMAP has +Y down. Keep the view transform rigid and reverse the screen X axis
-    // after the 180-degree roll used to put the image upright.
-    if (colmap_view) state.proj.m[0][0] *= -1.f;
+    if (flip_x) state.proj.m[0][0] *= -1.f;
     return state;
 }
 

@@ -198,7 +198,7 @@ FrameCamera frame_camera(const Shot &s, int frame, const Camera &model, float as
     if (a.look_at) c.eye = mix(a.eye, b.eye);
     else {
         const float yaw = mix(a.yaw, b.yaw) * rad, pitch = mix(a.pitch, b.pitch) * rad;
-        const hg::Vec3 offset{std::sin(yaw) * std::cos(pitch), std::sin(pitch), -std::cos(yaw) * std::cos(pitch)};
+        const hg::Vec3 offset{std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
         c.eye = c.target + offset * mix(distance(a), distance(b));
     }
     const auto direction = c.target - c.eye;
