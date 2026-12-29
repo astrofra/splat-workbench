@@ -138,7 +138,7 @@ void optimization(Document &doc, float dpi, Action &action) {
 }
 
 void inspect(Document &doc, hg::SceneGaussianSplatRenderContext &ctx, float &background, float dpi,
-        Action &action, bool &export_requested, Display &display) {
+        Action &action, bool &export_requested, Display &display, bool recording) {
     auto &capture = *doc.original;
     const auto format = hg::toupper(hg::GetFileExtension(doc.path));
     ImGui::TextColored(accent, "%s", format == "HGS" ? "HGS2" : format.c_str());
@@ -149,6 +149,7 @@ void inspect(Document &doc, hg::SceneGaussianSplatRenderContext &ctx, float &bac
     if (capture.count != capture.source_count)
         field("Before import", format_count(capture.source_count));
     field("Source size", file_size(doc.source_bytes));
+    ImGui::BeginDisabled(recording);
     if (format == "SPLAT") {
         ImGui::BeginDisabled(doc.busy());
         setting("Source axes", dpi);
@@ -163,16 +164,19 @@ void inspect(Document &doc, hg::SceneGaussianSplatRenderContext &ctx, float &bac
     if (button(doc.show_result ? "Export Optimized As..." : "Export Original As...", false, -1))
         export_requested = true;
     ImGui::EndDisabled();
+    ImGui::EndDisabled();
     ImGui::Spacing();
     if (!ImGui::CollapsingHeader("Display", ImGuiTreeNodeFlags_DefaultOpen)) return;
     char value[64];
     int mode = int(display);
+    ImGui::BeginDisabled(recording);
     ImGui::SetNextItemWidth(-1);
     const char *labels[] = {"Gaussian splats", "Base color (SH0)", "Depth", "SH energy", "Projected size", "Points (debug)"};
     if (ImGui::Combo("##Display", &mode, labels, 6)) {
         display = Display(mode);
         set_display(ctx, display);
     }
+    ImGui::EndDisabled();
     const bool points = display == Display::points;
     if (display == Display::depth || display == Display::sh || display == Display::size) {
         const auto start = ImGui::GetCursorScreenPos();
@@ -503,7 +507,101 @@ void Interface::set_scale(float scale) {
     ImGui::GetStyle() = style;
 }
 
-Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &context) {
+namespace {
+#ifdef __APPLE__
+constexpr const char *record_key = "Cmd+Shift+R", *pause_key = "Cmd+Shift+P";
+#else
+constexpr const char *record_key = "Ctrl+Shift+R", *pause_key = "Ctrl+Shift+P";
+#endif
+
+void recording_menu(Recorder &rec, bool can_start, int w, int h, Action &action) {
+    if (ImGui::BeginMenu("Video")) {
+        ImGui::TextDisabled("%d x %d px  /  %d fps  /  MP4", w, h, Recorder::fps);
+        if (ImGui::MenuItem("Record", rec.capturing() ? nullptr : record_key, false, can_start)) action = Action::record;
+        if (ImGui::MenuItem(rec.state() == RecordingState::paused ? "Resume" : "Pause", pause_key, false, rec.capturing()))
+            action = Action::pause_recording;
+        if (ImGui::MenuItem("Stop and save", rec.capturing() ? record_key : nullptr, false, rec.capturing()))
+            action = Action::stop_recording;
+        if (rec.exporting() && ImGui::MenuItem("Cancel export")) action = Action::cancel_recording;
+        ImGui::Separator();
+        if (ImGui::MenuItem("Real time", nullptr, !rec.deferred, !rec.active())) rec.deferred = false;
+        hint("Encode during navigation. Slow frames are repeated to keep real time.");
+        if (ImGui::MenuItem("Deferred", nullptr, rec.deferred, !rec.active())) rec.deferred = true;
+        hint("Record the camera path, then render the video after Stop.");
+        ImGui::Separator();
+        if (ImGui::MenuItem("Open Recordings Folder")) action = Action::show_recordings;
+        hint(recordings_directory().c_str());
+        ImGui::EndMenu();
+    }
+}
+
+void recording_bar(Recorder &rec, bool can_start, int w, int h, float dpi, Action &action) {
+    const bool paused = rec.state() == RecordingState::paused;
+    const float width = ImGui::GetIO().DisplaySize.x;
+    if (width < 620 * dpi && !rec.active()) return;
+    const int seconds = int(rec.seconds());
+    char timer[32];
+    std::snprintf(timer, sizeof(timer), "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
+    const auto red = ImVec4(1.f, .32f, .32f, 1.f);
+    const auto color = paused ? ImVec4(1.f, .76f, .3f, 1.f) : rec.capturing() ? red : muted;
+    if (width < 620 * dpi) {
+        if (width > 365 * dpi) {
+            ImGui::SameLine(width - 158 * dpi);
+            ImGui::TextColored(color, "%s  %s", rec.exporting() ? "Saving" : paused ? "Paused" : "REC", timer);
+        }
+        return;
+    }
+    ImGui::SameLine(width - 432 * dpi);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {6 * dpi, ImGui::GetStyle().FramePadding.y});
+    if (rec.exporting()) {
+        ImGui::TextColored(accent, "%s", rec.state() == RecordingState::canceling ? "Canceling..." :
+            rec.state() == RecordingState::replaying ? "Rendering..." : "Saving MP4...");
+        ImGui::SameLine(width - 296 * dpi);
+        ImGui::ProgressBar(rec.progress(), {204 * dpi, ImGui::GetFrameHeight()});
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) action = Action::cancel_recording;
+    } else {
+        ImGui::BeginDisabled(rec.active());
+        ImGui::SetNextItemWidth(100 * dpi);
+        int mode = rec.deferred ? 1 : 0;
+        if (ImGui::Combo("##Recording mode", &mode, "Real time\0Deferred\0")) rec.deferred = mode == 1;
+        ImGui::EndDisabled();
+        hint("Real time encodes while you navigate. Deferred renders the camera path after Stop.");
+        ImGui::SameLine(width - 320 * dpi);
+        ImGui::TextColored(color, "%s", timer);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%d x %d px  /  %d fps\n%llu repeated frames", w, h, Recorder::fps,
+                static_cast<unsigned long long>(rec.repeats()));
+        ImGui::SameLine(width - 242 * dpi);
+        const float dot_x = ImGui::GetCursorScreenPos().x + 13 * dpi;
+        ImGui::BeginDisabled(!can_start && !rec.capturing());
+        if (rec.capturing()) {
+            ImGui::SetCursorScreenPos({dot_x + 12 * dpi, ImGui::GetCursorScreenPos().y});
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(color, "%s", paused ? "Paused" : "REC");
+        } else if (ImGui::Button("   Record", {82 * dpi, 0})) action = Action::record;
+        const auto corner = ImGui::GetItemRectMin();
+        ImGui::GetWindowDrawList()->AddCircleFilled({dot_x, corner.y + ImGui::GetItemRectSize().y * .5f},
+            4.5f * dpi, ImGui::GetColorU32(paused ? color : red));
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("%s  /  %s\n%d x %d px at %d fps\n%s", rec.capturing() ? "Stop and save" : "Record viewport",
+                record_key, w, h, Recorder::fps, recordings_directory().c_str());
+        ImGui::SameLine(width - 152 * dpi);
+        ImGui::BeginDisabled(!rec.capturing());
+        if (ImGui::Button(paused ? "Resume" : "Pause", {68 * dpi, 0})) action = Action::pause_recording;
+        hint(pause_key);
+        ImGui::SameLine();
+        if (ImGui::Button("Stop", {54 * dpi, 0})) action = Action::stop_recording;
+        hint(record_key);
+        ImGui::EndDisabled();
+    }
+    ImGui::PopStyleVar();
+}
+
+} // namespace
+
+Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &context, Recorder &recorder) {
     auto *capture = doc.original.get();
     const bool fly = capture && capture->camera.motion.flying();
     auto orbit = capture ? capture->camera.motion.orbit_mode() : OrbitMode::trackball;
@@ -527,7 +625,7 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
 #else
             const char *shortcut = "Ctrl+O";
 #endif
-            ImGui::BeginDisabled(doc.busy());
+            ImGui::BeginDisabled(doc.busy() || recorder.active());
             if (ImGui::MenuItem("Open...", shortcut)) action = Action::open;
             if (ImGui::MenuItem("Open Houseplant Sample")) action = Action::sample;
             if (ImGui::MenuItem("Create Gaussian Splat...", nullptr, false, doc.recovery_file().empty())) train = true;
@@ -551,26 +649,31 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
             }
             if (ImGui::MenuItem("Fly", "V", fly, capture != nullptr)) action = Action::toggle_fly;
             ImGui::MenuItem("Inertia", "I", &inertia);
-            ImGui::MenuItem("Show Optimized", "C", &doc.show_result, doc.optimized != nullptr && !doc.training());
+            ImGui::MenuItem("Show Optimized", "C", &doc.show_result, doc.optimized && !doc.training() && !recorder.active());
             ImGui::MenuItem("Inspector", nullptr, &inspector);
             ImGui::EndMenu();
         }
+        const bool can_record = capture && !doc.busy() && !recorder.active();
+        const int video_width = recorder.active() ? recorder.width() : hg::GetWidth(viewport);
+        const int video_height = recorder.active() ? recorder.height() : hg::GetHeight(viewport);
+        recording_menu(recorder, can_record, video_width, video_height, action);
         if (ImGui::BeginMenu("Help")) {
             about = ImGui::MenuItem("About Splat Workbench");
             ImGui::EndMenu();
         }
+        recording_bar(recorder, can_record, video_width, video_height, dpi, action);
         ImGui::EndMainMenuBar();
     }
 
     panel("##Toolbar", 0, menu, size.x, tools);
-    ImGui::BeginDisabled(doc.busy());
+    ImGui::BeginDisabled(doc.busy() || recorder.active());
     if (button("Open...", !capture, 78 * dpi)) action = Action::open;
     ImGui::EndDisabled();
     if (capture) {
         const float space = (size.x - side) / dpi;
         if (space >= 292) {
             ImGui::SameLine(108 * dpi);
-            ImGui::BeginDisabled(doc.training());
+            ImGui::BeginDisabled(doc.training() || recorder.active());
             if (button("Original", !doc.show_result, 80 * dpi)) doc.show_result = false;
             ImGui::SameLine(0, 2 * dpi);
             ImGui::BeginDisabled(!doc.optimized);
@@ -624,7 +727,7 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
 
     if (side > 0) {
         panel("##Inspector", float(viewport.ex), float(viewport.sy), side, float(hg::GetHeight(viewport)), true);
-        inspect(doc, context, background, dpi, action, export_requested, display);
+        inspect(doc, context, background, dpi, action, export_requested, display, recorder.active());
         ImGui::End();
     }
     if (!capture && !doc.busy()) {

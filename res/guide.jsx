@@ -7,7 +7,7 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
   "overview": {
     "section": "Overview",
     "title": "How many splats do you need?",
-    "intro": "In Splat Workbench, set `Max splats`, click `Optimize` and press `C` to compare both versions. Press `V` to fly, drag to look around and move with ZQSD, WASD or the arrow keys.",
+    "intro": "Set `Max splats`, click `Optimize` and press `C` to compare versions. Press `V` to fly with ZQSD, WASD or the arrows. Use `Video` to record your flight as an MP4 with FFmpeg.",
     "views": [
       {
         "mode": "color",
@@ -327,6 +327,6 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       ]
     }
   ],
-  "version": "1.1.0",
+  "version": "1.2.0",
   "stem": "Splat-Workbench"
 });

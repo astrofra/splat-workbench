@@ -7,6 +7,7 @@
 #include <crt_externs.h>
 #include <fcntl.h>
 #include <spawn.h>
+#include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
@@ -14,21 +15,46 @@
 #include <foundation/file.h>
 #include <foundation/path_tools.h>
 #include <foundation/string.h>
+#include <chrono>
 #include <cstdlib>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 namespace viewer {
 
 Video::Video(const std::string &output, int width, int height, int fps) : file(output) {
+#ifdef _WIN32
+    const wchar_t *override_path = _wgetenv(L"VIEWER_FFMPEG");
+    std::string program = override_path && *override_path ? hg::wchar_to_utf8(override_path) : "ffmpeg";
+#else
     const char *override_path = std::getenv("VIEWER_FFMPEG");
-    const std::string program = override_path && *override_path ? override_path : "ffmpeg";
-    if (program != "ffmpeg" && !hg::IsPathAbsolute(program))
+    std::string program = override_path && *override_path ? override_path : "ffmpeg";
+#endif
+    if (override_path && *override_path && !hg::IsPathAbsolute(program))
         throw std::runtime_error("VIEWER_FFMPEG must be an absolute executable path.");
+#ifdef __APPLE__
+    // Finder launches applications with a PATH that usually excludes Homebrew.
+    if (program == "ffmpeg") {
+        std::string paths = std::getenv("PATH") ? std::getenv("PATH") : "";
+        paths += ":/opt/homebrew/bin:/usr/local/bin";
+        for (size_t pos = 0, end; pos < paths.size(); pos = end + 1) {
+            end = paths.find(':', pos);
+            const auto directory = paths.substr(pos, end - pos);
+            const auto candidate = hg::PathJoin(directory, "ffmpeg");
+            if (hg::IsPathAbsolute(directory) && access(candidate.c_str(), X_OK) == 0) {
+                program = candidate;
+                break;
+            }
+            if (end == std::string::npos) break;
+        }
+    }
+#endif
     std::vector<std::string> args{program, "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
         "-f", "rawvideo", "-pixel_format", "rgba", "-video_size", std::to_string(width) + "x" + std::to_string(height),
         "-framerate", std::to_string(fps), "-i", "pipe:0", "-an", "-vf",
-        "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,"
+        std::string("scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=") +
+        ((width % 2 || height % 2) ? "yuv444p," : "yuv420p,") +
         "setparams=range=limited:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=bt709",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-movflags", "+faststart", "-f", "mp4", file};
     const char *launch_error = "Cannot launch FFmpeg. Install it on PATH or set VIEWER_FFMPEG to its absolute path.";
@@ -67,7 +93,7 @@ Video::Video(const std::string &output, int width, int height, int fps) : file(o
     if (pipe(ends)) throw std::runtime_error("Cannot create the video pipe.");
     posix_spawn_file_actions_t actions;
     const bool initialized = posix_spawn_file_actions_init(&actions) == 0;
-    const bool started = initialized && !fcntl(ends[1], F_SETNOSIGPIPE, 1)
+    const bool started = initialized && !fcntl(ends[1], F_SETNOSIGPIPE, 1) && !fcntl(ends[1], F_SETFD, FD_CLOEXEC)
         && !posix_spawn_file_actions_adddup2(&actions, ends[0], STDIN_FILENO)
         && !posix_spawn_file_actions_adddup2(&actions, STDERR_FILENO, STDOUT_FILENO)
         && !posix_spawn_file_actions_addclose(&actions, ends[1])
@@ -98,23 +124,41 @@ void Video::write_frame(const uint8_t *rgba, size_t bytes) {
     }
 }
 
+void Video::abort() {
+    std::lock_guard<std::mutex> guard(process_lock);
+#ifdef _WIN32
+    if (process) TerminateProcess(process, 1);
+#else
+    if (process > 0) kill(process, SIGKILL);
+#endif
+}
+
 bool Video::close_pipe() {
 #ifdef _WIN32
     if (!process) return true;
     CloseHandle(input);
     DWORD code = 1;
     const bool ok = WaitForSingleObject(process, INFINITE) == WAIT_OBJECT_0 && GetExitCodeProcess(process, &code) && !code;
+    std::lock_guard<std::mutex> guard(process_lock);
     CloseHandle(process);
     process = nullptr;
     return ok;
 #else
     if (process == -1) return true;
     close(input);
-    int status;
-    pid_t rc;
-    do { rc = waitpid(process, &status, 0); } while (rc < 0 && errno == EINTR);
-    process = -1;
-    return rc > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    // Reap under the same lock as abort() so a recycled child PID cannot be signaled.
+    for (;;) {
+        {
+            std::lock_guard<std::mutex> guard(process_lock);
+            int status;
+            const auto rc = waitpid(process, &status, WNOHANG);
+            if (rc > 0 || (rc < 0 && errno != EINTR)) {
+                process = -1;
+                return rc > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+            }
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
 #endif
 }
 

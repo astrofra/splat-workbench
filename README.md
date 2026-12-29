@@ -2,7 +2,9 @@
 
 Splat Workbench uses HARFANG 3D to [view and optimize](specifications/GUIDE.md) 3D Gaussian splats in HGS2, PLY, SPLAT or SPZ format. Compare the original and optimized versions from the same viewpoint, then export to HGS2 or PLY. [JSON render jobs](specifications/RENDER_JOBS.md) automate PNG snapshots, image sequences and H.264 video.
 
-**Version 1.1.0 uses HARFANG 4.0** and imports binary `.splat` files with the same right/down/forward (RDF) axes as Gaussian PLY. For a capture already in HARFANG coordinates, choose **Inspector → Source axes → Y up (RUB)** or pass `--splat-axes rub`. See [capture coordinates](documentation/Splat-Workbench.md#binary-splat-coordinates) for JSON jobs and migration.
+**Version 1.2.0 adds [viewport recording](specifications/GUIDE.md#record-a-walkthrough).** Select **Real time** or **Deferred** and click **Record**. Pause to reframe, then resume and click **Stop**. FFmpeg saves a silent 30 fps MP4 at the initial viewport size in `Documents/Splat Workbench/Recordings`. Open the folder from the **Video** menu.
+
+**HARFANG 4.0** imports binary `.splat` files with the same right/down/forward (RDF) axes as Gaussian PLY. For a capture already in HARFANG coordinates, choose **Inspector → Source axes → Y up (RUB)** or pass `--splat-axes rub`. See [capture coordinates](documentation/Splat-Workbench.md#binary-splat-coordinates) for JSON jobs and migration.
 
 ![Splat Workbench showing the optimized Houseplant model and the reduction settings](specifications/screenshots/houseplant-reduced.png)
 
@@ -24,6 +26,6 @@ Run [`make-installer.bat`](make-installer.bat) to create a [Windows installer](s
 
 - A C++14 compiler and CMake 3.26+, plus Ninja for the [macOS build script](rebuild.sh)
 - [HARFANG 4.0 C++ SDK](specifications/INTEGRATION_SDK.md) with Dear ImGui, matching core shaders and the `assetc` toolchain, including `gsplatc` and `gauss_simplify`
-- FFmpeg with libx264 for video export only
+- FFmpeg with libx264 for viewport recording and offline video export
 - Python and PyCOLMAP 4.2.1 for automatic reconstruction from raw image sequences only
 - [OpenSplat](specifications/OPENSPLAT.md) for training, included with `macos-arm64-full` and `windows-x64-full` or supplied separately with the lightweight build

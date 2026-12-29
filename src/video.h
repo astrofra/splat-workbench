@@ -2,11 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <mutex>
 #include <string>
 
 namespace viewer {
 
-// Blocking writes provide backpressure in offline rendering. Never used by the interactive render loop.
+// Writes block. The interactive recorder calls write_frame and finish from its worker thread.
 class Video {
 public:
     Video(const std::string &output, int width, int height, int fps);
@@ -15,6 +16,8 @@ public:
     Video &operator=(const Video &) = delete;
     void write_frame(const uint8_t *rgba, size_t size);
     void finish();
+    // Safe to call from the UI while the writer is blocked in a pipe or waiting for exit.
+    void abort();
 
 private:
 #ifdef _WIN32
@@ -23,6 +26,7 @@ private:
     int input = -1, process = -1;
 #endif
     std::string file;
+    std::mutex process_lock;
     bool close_pipe();
 };
 

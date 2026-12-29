@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.26)
-project(splat_workbench VERSION 1.1.0 LANGUAGES CXX)
+project(splat_workbench VERSION 1.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -74,6 +74,7 @@ if(VIEWER_OPENSPLAT_DEFAULT AND NOT VIEWER_BUNDLE_OPENSPLAT)
     target_compile_definitions(viewer_core PRIVATE VIEWER_OPENSPLAT_DEFAULT="${VIEWER_OPENSPLAT_DEFAULT}")
 endif()
 add_executable(${viewer} MACOSX_BUNDLE src/main.cpp src/ui.cpp src/ui.h src/batch.cpp src/video.cpp src/video.h
+    src/recorder.cpp src/recorder.h
     src/train_job.cpp src/train_job.h src/train_quality.cpp)
 target_link_libraries(${viewer} PRIVATE viewer_core)
 target_compile_definitions(${viewer} PRIVATE VIEWER_VERSION="${PROJECT_VERSION}" VIEWER_HARFANG_VERSION="${HG_VERSION}")
@@ -207,6 +208,11 @@ if(BUILD_TESTING)
         add_test(NAME render_jobs COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/render_jobs.py"
             "$<TARGET_FILE:${viewer}>" "$<$<BOOL:${VIEWER_GPU_TESTS}>:--gpu>")
         set_tests_properties(render_jobs PROPERTIES TIMEOUT 150 RUN_SERIAL TRUE)
+        if(VIEWER_GPU_TESTS)
+            add_test(NAME recording COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/recording.py"
+                "$<TARGET_FILE:${viewer}>")
+            set_tests_properties(recording PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE SKIP_RETURN_CODE 77)
+        endif()
         add_test(NAME train_jobs COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/train_jobs.py"
             "$<TARGET_FILE:${viewer}>" "$<$<BOOL:${VIEWER_BUNDLE_OPENSPLAT}>:--bundled>" "$<$<BOOL:${VIEWER_GPU_TESTS}>:--gpu>")
         set_tests_properties(train_jobs PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)

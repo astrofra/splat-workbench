@@ -37,9 +37,9 @@ using namespace viewer;
 const char title[] = "Splat Workbench";
 
 struct Options {
-    std::string file, screenshot, colmap_project;
+    std::string file, screenshot, colmap_project, record_test_dir;
     hg::GaussianSplatAxes binary_axes = hg::GaussianSplatAxes::RDF;
-    bool smoke = false, reduce = false;
+    bool smoke = false, reduce = false, deferred = false;
 };
 
 void startup_error(const std::string &message, bool smoke) {
@@ -199,6 +199,59 @@ std::string render_error(const hg::SceneGaussianSplatRenderContext &context) {
     return context.result.message;
 }
 
+// Exercise the toolbar and shortcuts without sending system-wide input.
+struct RecordingSmoke {
+    bool paused_once = false;
+    Recorder::Time pause_started;
+    hg::MouseState click{};
+
+    hg::KeyboardState input(int frame, const Recorder &recorder, Interface &ui, hg::Window *window,
+            hg::MouseState &pointer, int w, int h, const hg::Vec2 &scale) {
+        hg::KeyboardState keys{};
+        pointer = {};
+        if (click.button[hg::MB_0]) {
+            click.button.reset();
+            pointer = click;
+            return keys;
+        }
+        const auto now = Recorder::Clock::now();
+        Action action;
+        if (frame == 2) {
+            action = Action::record;
+        } else if (recorder.state() == RecordingState::paused) {
+            if (!paused_once) {
+                paused_once = true;
+                pause_started = now;
+                ui.background = .96f; // This color must never reach the MP4.
+                hg::SetWindowClientSize(window, 900, 600);
+            }
+            if (now - pause_started < std::chrono::milliseconds(350)) return keys;
+            ui.background = .13f;
+            action = Action::pause_recording;
+        } else if (recorder.capturing() && !paused_once && recorder.seconds(now) >= .4) {
+            action = Action::pause_recording;
+        } else if (recorder.capturing() && recorder.seconds(now) >= 1.2) {
+            action = Action::stop_recording;
+        } else return keys;
+        if (!recorder.deferred && w >= 620 * ui.dpi) {
+            const int from_right = action == Action::record ? 200 : action == Action::pause_recording ? 118 : 40;
+            click.x = int((w - from_right * ui.dpi) / scale.x);
+            click.y = int((h - 12 * ui.dpi) / scale.y);
+            click.button[hg::MB_0] = true;
+            pointer = click;
+            return keys;
+        }
+        keys.key[action == Action::pause_recording ? hg::K_P : hg::K_R] = true;
+        keys.key[hg::K_LShift] = true;
+#ifdef __APPLE__
+        keys.key[hg::K_LWin] = true;
+#else
+        keys.key[hg::K_LCtrl] = true;
+#endif
+        return keys;
+    }
+};
+
 int run(hg::Window *window, const Options &options, const std::string &assets) {
     auto font = hg::AssetToData("fonts/Roboto-Regular.ttf");
     const auto program = hg::LoadProgramFromAssets("core/shader/imgui");
@@ -216,6 +269,11 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
     auto pipeline = hg::CreateForwardPipeline();
     auto context = hg::CreateSceneGaussianSplatRenderContextFromAssets("core/gaussian_splatting");
     Document doc(reducer_path(assets));
+    Recorder recorder;
+    recorder.deferred = options.deferred;
+    const bool test_recording = !options.record_test_dir.empty();
+    RecordingSmoke recording_smoke;
+    bool close_after_save = false;
     const auto sample = hg::PathJoin(assets, "samples/plant.hgs");
     doc.open(options.file.empty() ? sample : options.file, options.colmap_project, options.binary_axes);
     std::string pending;
@@ -227,17 +285,24 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
     int result = options.smoke ? 1 : 0;
     hg::reset_clock();
 
-    while (!quit && hg::IsWindowOpen(window)) {
+    while (!quit && (hg::IsWindowOpen(window) || recorder.active())) {
         hg::UpdateWindow(window);
+        if (!hg::IsWindowOpen(window)) {
+            if (!recorder.active()) break;
+            close_after_save = true;
+        }
+        if (close_after_save) recorder.stop();
         int w, h, client_w, client_h;
         if (!hg::GetWindowFrameBufferSize(window, w, h) || w < 1 || h < 1 ||
             !hg::GetWindowClientSize(window, client_w, client_h) || client_w < 1 || client_h < 1) {
             drag.release();
             if (doc.original) doc.original->camera.motion.interrupt();
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
-            continue;
-        }
-        hg::RenderResetToWindow(window, width, height, BGFX_RESET_VSYNC);
+            if (!recorder.active()) continue;
+            // Keep the offscreen target and readbacks moving while minimized.
+            w = client_w = width;
+            h = client_h = height;
+        } else hg::RenderResetToWindow(window, width, height, BGFX_RESET_VSYNC);
         const float scale = display_scale(window);
         if (scale != ui.dpi) {
             load_font(ImGui::GetIO(), font, scale);
@@ -246,7 +311,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         }
 
         if (!dropped_file.empty()) {
-            if (!doc.busy() && doc.error.empty() && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId))
+            if (!doc.busy() && !recorder.active() && doc.error.empty() && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId))
                 pending = dropped_file;
             dropped_file.clear();
         }
@@ -275,24 +340,31 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         }
 
         const bool focused = hg::WindowHasFocus(window);
-        const auto pointer = drag.read(focused);
+        auto pointer = drag.read(focused);
         const hg::Vec2 mouse_scale{float(w) / client_w, float(h) / client_h};
         keyboard.Update();
         const auto elapsed = hg::tick_clock();
         const auto dt = std::max<hg::time_ns>(1, std::min(elapsed, hg::time_from_ms(100)));
-        hg::ImGuiBeginFrame(w, h, dt, pointer, keyboard.GetState(), mouse_scale);
-        auto action = ui.draw(doc, context);
+        const auto keys = test_recording && !doc.busy() && !smoke_failed ?
+            recording_smoke.input(frames, recorder, ui, window, pointer, w, h, mouse_scale) : keyboard.GetState();
+        hg::ImGuiBeginFrame(w, h, dt, pointer, keys, mouse_scale);
+        auto action = ui.draw(doc, context, recorder);
         const auto &io = ImGui::GetIO();
         const bool popup = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);
-        if (focused && !popup && !io.WantCaptureKeyboard && !io.WantTextInput) {
-            if (!doc.busy() && (io.KeyCtrl || io.KeySuper) && keyboard.Pressed(hg::K_O)) action = Action::open;
-            if (doc.optimized && !doc.training() && !io.KeyCtrl && !io.KeySuper && keyboard.Pressed(hg::K_C)) doc.show_result = !doc.show_result;
+        if ((focused || test_recording) && !popup && !io.WantCaptureKeyboard && !io.WantTextInput) {
+            const bool command = io.KeyCtrl || io.KeySuper;
+            if (!recorder.active() && !doc.busy() && command && keyboard.Pressed(hg::K_O)) action = Action::open;
+            if (!recorder.active() && doc.optimized && !doc.training() && !command && keyboard.Pressed(hg::K_C))
+                doc.show_result = !doc.show_result;
             if (keyboard.Pressed(hg::K_F)) action = Action::frame;
-            if (keyboard.Pressed(hg::K_R)) action = Action::reset;
+            if (command && io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_R, false))
+                action = recorder.capturing() ? Action::stop_recording : Action::record;
+            else if (command && io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_P, false)) action = Action::pause_recording;
+            else if (!command && keyboard.Pressed(hg::K_R)) action = Action::reset;
             if (!io.KeyCtrl && !io.KeyAlt && !io.KeySuper && keyboard.Pressed(hg::K_V)) action = Action::toggle_fly;
             if (!io.KeyCtrl && !io.KeyAlt && !io.KeySuper && keyboard.Pressed(hg::K_I)) ui.inertia = !ui.inertia;
         }
-        const bool can_navigate = focused && !popup && action == Action::none && !loaded &&
+        const bool can_navigate = focused && !popup && !recorder.exporting() && action == Action::none && !loaded &&
             doc.error.empty() && !keyboard.Down(hg::K_Escape);
         if (!can_navigate) drag.release(); // before entering any native file dialog
         if (action == Action::open) {
@@ -339,23 +411,43 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             doc.optimize();
         } else if (action == Action::export_ply || action == Action::export_hgs) {
             save_dialog(doc, action == Action::export_ply);
+        } else if (action == Action::record && doc.original && !doc.busy() && !recorder.active()) {
+            doc.notice.clear();
+            recorder.start(doc.path, hg::GetWidth(ui.viewport), hg::GetHeight(ui.viewport), options.record_test_dir);
+            if (!recorder.active()) doc.error = recorder.error;
+        } else if (action == Action::pause_recording) {
+            recorder.pause();
+        } else if (action == Action::stop_recording) {
+            recorder.stop();
+            if (test_recording)
+                std::cout << "Recorder: " << recorder.width() << "x" << recorder.height() << " "
+                          << recorder.seconds() << " active seconds\n";
+        } else if (action == Action::cancel_recording) {
+            recorder.cancel();
+        } else if (action == Action::show_recordings) {
+            if (!open_recordings_folder(recorder.last_file)) doc.error = "Cannot open the Recordings folder.";
         } else if (action == Action::quit) {
-            quit = true;
+            if (recorder.active()) {
+                close_after_save = true;
+                recorder.stop();
+            } else quit = true;
         }
 
         Capture *capture = doc.selected();
         bgfx::ViewId next = 0;
-        const auto rect = ui.viewport;
+        const auto rect = recorder.preview(ui.viewport);
         const float gray = ui.background;
-        if (capture && hg::GetWidth(rect) > 0 && hg::GetHeight(rect) > 0) {
-            const float aspect = float(hg::GetWidth(rect)) / hg::GetHeight(rect);
+        if (capture && (recorder.active() || (hg::GetWidth(rect) > 0 && hg::GetHeight(rect) > 0))) {
+            const float aspect = recorder.active() ? float(recorder.width()) / recorder.height() : float(hg::GetWidth(rect)) / hg::GetHeight(rect);
             auto &camera = doc.original->camera;
             if (doc.show_result) capture->splat.SetOpacity(doc.original->splat.GetOpacity());
             if (loaded && doc.has_training_view) doc.training_view();
             else if (loaded || action == Action::reset || action == Action::frame)
                 camera.frame(aspect, action != Action::frame);
             else if (action == Action::toggle_fly) camera.motion.toggle_fly(camera.orbit);
-            if (options.smoke) {
+            if (test_recording) {
+                camera.orbit.orientation = hg::QuaternionFromAxisAngle(float(recorder.seconds()) * 1.2f, hg::Vec3::Up);
+            } else if (options.smoke) {
                 if (frames == 5 && !options.screenshot.empty()) {
                     const float width = float(hg::GetWidth(rect)), height = float(hg::GetHeight(rect));
                     Gesture hover{width * .5f, height * .5f, 0, 0, 0, width, height, false, false};
@@ -371,15 +463,24 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
                 if (frames == 11) camera.frame(aspect, true);
                 context.mode = frames == 12 ? hg::GSDM_Points : hg::GSDM_Native;
             } else {
-                navigate(camera, rect, drag, mouse_scale, keyboard.GetState(), can_navigate, hg::time_to_sec_f(elapsed), ui.inertia, ui.dpi);
+                navigate(camera, rect, drag, mouse_scale, keyboard.GetState(), can_navigate && hg::GetWidth(rect) > 0 && hg::GetHeight(rect) > 0,
+                    hg::time_to_sec_f(elapsed), ui.inertia, ui.dpi);
             }
 
-            capture->scene.canvas.color = {gray, gray, gray};
+            const float opacity = capture->splat.GetOpacity();
+            RecordedView view{camera.view(aspect), gray, opacity};
+            recorder.prepare(view);
+            capture->scene.canvas.color = {view.background, view.background, view.background};
+            if (view.opacity != opacity) capture->splat.SetOpacity(view.opacity);
             capture->scene.Update(dt);
             hg::SceneForwardPipelinePassViewId passes{};
-            hg::SubmitSceneToPipeline(next, capture->scene, rect, camera.view(aspect), pipeline,
-                capture->resources, passes, context);
+            const auto render_rect = recorder.active() ? hg::iRect{0, 0, recorder.width(), recorder.height()} : rect;
+            hg::SubmitSceneToPipeline(next, capture->scene, render_rect, view.camera, pipeline,
+                capture->resources, passes, context, recorder.target());
+            if (view.opacity != opacity) capture->splat.SetOpacity(opacity);
             const auto message = render_error(context);
+            if (message.empty()) recorder.capture(next);
+            else if (recorder.active()) recorder.cancel(message);
             if (!message.empty()) {
                 if (frames == 0 || loaded) std::cerr << message << '\n';
                 ImGui::SetNextWindowPos({16 * scale, rect.sy + 16 * scale});
@@ -403,16 +504,34 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             hg::SetView2D(next, 0, 0, w, h, 0, 1, BGFX_CLEAR_COLOR, {gray, gray, gray});
             bgfx::touch(next++);
         }
+        bgfx::setViewFrameBuffer(next, BGFX_INVALID_HANDLE);
         bgfx::setViewClear(next, BGFX_CLEAR_NONE);
         hg::ImGuiEndFrame(next);
         if (frames == 5 && !options.screenshot.empty() && !doc.busy())
             bgfx::requestScreenShot(BGFX_INVALID_HANDLE, options.screenshot.c_str());
-        bgfx::frame();
+        const bool discarded = recorder.state() == RecordingState::canceling;
+        if (recorder.poll(bgfx::frame())) {
+            if (!recorder.error.empty()) {
+                doc.error = recorder.error;
+                std::cerr << doc.error << '\n';
+                close_after_save = false;
+            } else if (discarded) doc.notice = "Video export canceled";
+            else {
+                doc.notice = "Saved " + hg::CutFilePath(recorder.last_file);
+                std::cout << "Video saved: " << recorder.last_file << '\n';
+            }
+            if (test_recording && doc.error.empty() && !discarded) {
+                result = 0;
+                quit = true;
+            }
+            if (close_after_save) quit = true;
+        }
         hg::EndProfilerFrame();
         if (doc.busy()) continue;
         ++frames;
         if (options.smoke) {
             if (smoke_failed && (options.screenshot.empty() || frames >= 8)) break;
+            if (test_recording) continue;
             if (frames == 9) hg::SetWindowClientSize(window, 900, 600);
             if (frames == 16) {
                 if (!capture || (options.reduce && !doc.optimized) || client_w != 900 || client_h != 600) {
@@ -463,6 +582,14 @@ int launch(const std::vector<std::string> &args) {
     for (size_t i = 0; i < args.size(); ++i) {
         const auto &arg = args[i];
         if (arg == "--smoke") options.smoke = true;
+        else if (arg == "--smoke-record" && i + 2 < args.size()) {
+            const auto &mode = args[++i];
+            if (mode != "live" && mode != "deferred") return 2;
+            options.deferred = mode == "deferred";
+            options.record_test_dir = args[++i];
+            if (options.record_test_dir.empty()) return 2;
+            options.smoke = true;
+        }
         else if (arg == "--smoke-reduce") options.smoke = options.reduce = true;
         else if (arg == "--screenshot" && i + 1 < args.size()) options.screenshot = args[++i];
         else if (arg == "--colmap-view" && i + 1 < args.size()) options.colmap_project = args[++i];
@@ -471,6 +598,7 @@ int launch(const std::vector<std::string> &args) {
         else {
             std::cerr << "Usage: splat-workbench [file.hgs|.ply|.splat|.spz] [--splat-axes rdf|rub] [--colmap-view project] [--smoke|--smoke-reduce] [--screenshot output-stem]\n"
                          "       --splat-axes applies only to .splat files. Use rdf (Y down, default) or rub (Y up).\n"
+                         "       splat-workbench --smoke-record live|deferred output-directory\n"
                          "       splat-workbench --render job.json | --render - | --render-json JSON | --render-example\n"
                          "       splat-workbench --train job.json | --train - | --train-json JSON | --train-example | --train-schema\n"
                          "       splat-workbench --check-bundled-trainer\n";
@@ -487,7 +615,7 @@ int launch(const std::vector<std::string> &args) {
     }
     // Window initialization can switch the working directory to the app bundle.
     if (!options.colmap_project.empty() && options.file.empty()) return 2;
-    for (auto *path : {&options.file, &options.screenshot, &options.colmap_project})
+    for (auto *path : {&options.file, &options.screenshot, &options.colmap_project, &options.record_test_dir})
         if (!path->empty() && !hg::IsPathAbsolute(*path))
             *path = hg::PathJoin(hg::GetCurrentWorkingDirectory(), *path);
     const auto assets = asset_directory();

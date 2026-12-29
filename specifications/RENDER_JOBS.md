@@ -4,7 +4,7 @@
 
 A single invocation loads one capture, renders one or more named shots and exits. An agent can read the output paths and camera poses, inspect the PNGs and submit a more targeted job. A still uses the same Gaussian renderer as the desktop viewer. Rendering uses a hidden window and a GPU framebuffer at the requested pixel size. A working Metal or Direct3D 11 graphics session is required. The window, ImGui, desktop, cursor, screen density and navigation inertia never enter the images.
 
-This is an offline renderer. The [live recorder design](LIVE_RECORDING.md) covers a separate interactive workflow.
+This is an offline renderer. Use the [viewport recorder](LIVE_RECORDING.md) to capture interactive navigation.
 
 ## Command line
 

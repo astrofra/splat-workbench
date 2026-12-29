@@ -2,6 +2,7 @@
 
 #include "document.h"
 #include "display.h"
+#include "recorder.h"
 #include <future>
 
 namespace viewer {
@@ -9,7 +10,8 @@ namespace viewer {
 void draw_trackball_guide(const hg::iRect &viewport, const Gesture &pointer, float dpi);
 
 enum class Action { none, open, sample, close, frame, reset, toggle_fly, optimize, export_hgs, export_ply, quit,
-    locate_trainer, project_folder, training_output, recover_output };
+    locate_trainer, project_folder, training_output, recover_output, record, pause_recording, stop_recording,
+    cancel_recording, show_recordings };
 
 struct TrainingDialog {
     TrainingRequest request;
@@ -26,7 +28,7 @@ struct TrainingDialog {
 
 struct Interface {
     void set_scale(float scale);
-    Action draw(Document &doc, hg::SceneGaussianSplatRenderContext &context);
+    Action draw(Document &doc, hg::SceneGaussianSplatRenderContext &context, Recorder &recorder);
 
     hg::iRect viewport;
     Display display = Display::color;

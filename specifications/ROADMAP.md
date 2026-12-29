@@ -4,6 +4,8 @@
 
 **Build the viewer as a standalone C++14 application.** Build and install the HARFANG C++ SDK first. A separate CMake project then links the viewer against the SDK’s installed `hg::` targets. Conversion tools run as separate processes. HARFANG Studio provides the visual reference.
 
+**Version 1.2.0** adds [interactive video recording](LIVE_RECORDING.md) to the viewport. Record as you navigate or defer rendering until you stop. Both modes support pause, resume and keyboard shortcuts.
+
 **Version 1.1.0** uses the HARFANG 4.0 SDK and tools. Binary [SPLAT imports](../documentation/Splat-Workbench.md#binary-splat-coordinates) default to RDF. The inspector, desktop command line and JSON jobs support a RUB override for Y-up sources.
 
 **Version 1.0.0** introduced [RDF axes for Gaussian PLY](../documentation/Splat-Workbench.md#gaussian-ply-coordinates) across desktop and batch workflows. Older Y-up PLY files need conversion or retraining.
@@ -12,7 +14,7 @@
 
 **Version 0.3.0.** The [build and usage guide](GUIDE.md) and [optimization specification](OPTIMIZATION.md) cover the M0–M4 workflow. Direct import, cancellable reduction, comparison and verified HGS2 and PLY export are implemented. The [SDK integration guide](INTEGRATION_SDK.md) records package boundaries and verification results. Explicit overwrite confirmation and automatic reopening remain future refinements.
 
-**Version 0.2.0** adds switchable camera inertia and a [Windows x64 build and validation workflow](WINDOWS.md). The macOS arm64 release with the [blue owl eye icon](ICON.md) passed Apple notarization and Gatekeeper checks. The [live H.264 specification](LIVE_RECORDING.md) defines a separate video feature for recording a real-time walkthrough to an MP4 file with FFmpeg. Its implementation can start from the current Forward viewport.
+**Version 0.2.0** adds switchable camera inertia and a [Windows x64 build and validation workflow](WINDOWS.md). The macOS arm64 release with the [blue owl eye icon](ICON.md) passed Apple notarization and Gatekeeper checks.
 
 ## User workflow
 
@@ -53,7 +55,7 @@ The SDK provides the importers and HGS2 writer. The viewer supplies a Gaussian P
 Keep all project documentation in English. Use English for application labels, tooltips, shortcut hints, messages, and dialogs. Native system dialogs follow the operating system’s language settings.
 
 ```text
- File    View    Help                                    plant.splat
+ File    View    Video    Help         [Record]    [Pause]    [Stop]
  ────────────────────────────────────────────────────────────────────
  [Original] [Optimized]   [Frame All]  [Reset View]  │ Inspector
                                                     │

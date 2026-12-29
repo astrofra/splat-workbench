@@ -83,6 +83,8 @@ File operations use temporary storage. Keep disk space available for the source 
 | Action | Control |
 | --- | --- |
 | Open a capture | Cmd+O on macOS or Ctrl+O on Windows |
+| Start recording or stop and save | Cmd+Shift+R on macOS or Ctrl+Shift+R on Windows |
+| Pause or resume recording | Cmd+Shift+P on macOS or Ctrl+Shift+P on Windows |
 | Compare original and optimized versions | C |
 | Switch between orbit and flight | V, the **Fly** button or **View → Fly** |
 | Orbit | Drag with the left mouse button |
@@ -119,6 +121,21 @@ With **Inertia** on, the camera accelerates smoothly and glides briefly after yo
 Scroll up to increase speed or down for fine adjustments. The initial speed scales with the distance to the orbit pivot, so you can zoom in before entering Fly for a slower start. **Inspector → Camera controls** shows the key names for your keyboard layout.
 
 **Reset View** or **R** restores the starting view and stops the camera. You stay in Fly with the same speed setting and can move forward immediately. Press **V** to resume orbiting from the current viewpoint. **F** frames the capture and **View → First training camera** recalls the calibrated view when available. Both return to orbit mode.
+
+## Record a walkthrough
+
+1. Open a capture and choose **Original** or **Optimized**. Frame the shot and resize the window as needed. Hide the inspector in **View** for a wider image. The **Video** menu shows the exact dimensions in pixels.
+2. Select **Real time** to encode as you navigate. If encoding affects navigation, select **Deferred** to store the camera path, background and opacity in memory. In this mode the viewer renders the movie after **Stop**.
+3. Click **Record** and orbit, pan, zoom or fly. Use **Pause** to change the view between shots. **Resume** cuts straight to the new view. The timer excludes pauses.
+4. Click **Stop** and let the progress bar finish. **Video → Open Recordings Folder** opens `Documents/Splat Workbench/Recordings`. Each take gets a new name such as `plant-2026-12-29_14-01-33.mp4`. **Cancel** during export discards only the current take.
+
+![Recording Houseplant in real time, with the timer, Pause and Stop controls at the top right](screenshots/houseplant-recording.png)
+
+The silent H.264 movie contains the 3D view at 30 fps. It excludes the interface, pointer and rotation guide. The initial viewport size stays fixed throughout the take. Resizing or showing the inspector fits the preview inside the available space. Frames may repeat to preserve timing when rendering or encoding falls behind. Even pixel dimensions give the widest player compatibility.
+
+Use the **Video** menu in a narrow window. The same shortcuts work in both modes. Closing the window during a take stops recording and finishes the export before exit.
+
+Install FFmpeg with `libx264` on `PATH` or set `VIEWER_FFMPEG` to the absolute path of the executable. On macOS, the viewer also looks in `/opt/homebrew/bin` and `/usr/local/bin` when launched from Finder. See [recording details and tests](LIVE_RECORDING.md).
 
 ## Build on macOS
 
