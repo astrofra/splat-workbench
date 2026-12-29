@@ -10,6 +10,8 @@ In the interactive viewer, **View → Orbit mode** offers **Trackball** for free
 
 Workbench reads and writes Gaussian PLY files in right/down/forward (RDF) coordinates. Project cameras, render jobs, bounding boxes and HGS2 previews keep their project frame. For a right/up/back (RUB) project, the PLY position is `(x, -y, -z)`. Workbench rotates each Gaussian's orientation and directional colour with it. There is no automatic gravity estimation for reconstructions with arbitrary world axes.
 
+Opening a file alone and **Reset View** frame the entire model. With Y up, the eye starts on the +Z side looking toward −Z. Positive X projects to the right. The default render orbit also starts here at yaw zero and moves toward +X as yaw increases to 90°. A static JSON camera defaults to `"flip_x": true` to compensate for the renderer's +Z-forward view. Explicit `false` preserves the renderer's uncorrected horizontal projection. Use `--colmap-view` to start at a training camera instead of fitting the bounds.
+
 The `inspect` job reports the PLY convention in `ply_coordinate_system`. Training and evaluation report `"RDF"` when the final model is a PLY. All PLY outputs including optimized models and background layers use this convention. Supply the original COLMAP cameras unchanged for evaluation and `--colmap-view`. Older exports with raw project axes require conversion or a fresh training run.
 
 ### Commands

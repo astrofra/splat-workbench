@@ -11,7 +11,7 @@ namespace viewer {
 struct Lens {
     hg::Vec3 up{0, 1, 0};
     std::array<float, 4> intrinsics{}; // normalized fx, fy, cx, cy
-    bool flip_x = false;
+    bool flip_x = Camera::flip_x;
 };
 
 struct Pose {

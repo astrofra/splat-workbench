@@ -15,7 +15,9 @@ struct Camera {
     hg::Vec3 center = hg::Vec3::Zero;
     float radius = 1.f;
     float fov = vertical_fov;
-    bool colmap_view = false;
+    // A +Z-forward HARFANG view has its local X opposite the screen right
+    // of a right-handed project camera with the same forward and up axes.
+    static constexpr bool flip_x = true;
 
     void frame(float aspect, bool reset_orientation);
     hg::ViewState view(float aspect) const;

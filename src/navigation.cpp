@@ -45,7 +45,7 @@ hg::Vec3 rotation_vector(const hg::Quaternion &previous, const hg::Quaternion &c
 } // namespace
 
 void Gesture::map_from_screen(bool flip_x, bool flying) {
-    // COLMAP views mirror the horizontal projection.
+    // Undo the horizontal projection sign for both the anchor and motion.
     if (flip_x) {
         x = width - x;
         dx = -dx;

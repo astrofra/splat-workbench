@@ -18,6 +18,8 @@ def aim(frame, width, height, x, y):
           -forward[1] * right[0]]
     focal = height / (2 * math.tan(math.radians(frame["fov"]) / 2))
     dx, dy = (x + 0.5 - width / 2) / focal, (height / 2 - y - 0.5) / focal
+    if frame.get("flip_x", False):
+        dx = -dx
     return [eye[i] + forward[i] + dx * right[i] + dy * up[i] for i in range(3)]
 
 
@@ -46,7 +48,8 @@ def main():
     print(json.dumps({
         "input": report["input"], "output_dir": str(args.output_dir.resolve()),
         "width": w, "height": h, "background": report["background"],
-        "camera": {"eye": frame["eye"], "target": target, "fov": fov},
+        "camera": {"eye": frame["eye"], "target": target, "fov": fov,
+                   "flip_x": frame.get("flip_x", False)},
         "shots": [{"name": mode, "mode": mode} for mode in ("color", "depth", "sh", "size")],
     }))
 

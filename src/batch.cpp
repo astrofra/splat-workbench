@@ -186,7 +186,7 @@ Json render_job(const RenderJob &job, const std::string &assets, const std::atom
             renderer.render(job, capture, pose);
             auto info = describe_frame(job, renderer, pose, i);
             if (pose.lens.intrinsics[0] > 0) info["intrinsics"] = pose.lens.intrinsics;
-            if (pose.lens.flip_x) info["flip_x"] = true;
+            info["flip_x"] = pose.lens.flip_x;
             if (pose.lens.up != hg::Vec3(0, 1, 0)) info["up"] = xyz(pose.lens.up);
             if (info["bounds_px"].is_null()) ++blank;
             info["time_seconds"] = double(i) / job.fps;
