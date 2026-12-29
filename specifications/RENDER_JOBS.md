@@ -34,6 +34,7 @@ Use a JSON object with the following fields. Unknown keys, wrong types, non-fini
 | Field | Contract |
 | --- | --- |
 | `input` | Required local HGS2, Gaussian PLY, SPLAT or supported SPZ path. `@houseplant` selects the bundled sample. |
+| `splat_axes` | Binary `.splat` paths only. Use `"rdf"` for Y down (default) or `"rub"` for a source already in Y-up HARFANG coordinates. The result and manifest record the effective value. Omit for `@houseplant` and all other formats. |
 | `output_dir` | Required new directory under an existing parent. A job never replaces an existing deliverable. Use a fresh name for each run. |
 | `width`, `height` | Pixel dimensions, default 1280 × 720, each 16–8192. Video requires even dimensions. |
 | `fps` | Integer 1–120, default 30. The same cadence applies to every shot. |

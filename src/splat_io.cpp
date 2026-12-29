@@ -9,15 +9,32 @@
 
 namespace viewer {
 
-hg::GaussianSplatData read_splats(const std::string &path) {
+bool is_binary_splat(const std::string &path) {
+    return hg::ends_with(path, ".splat", hg::insensitive);
+}
+
+hg::GaussianSplatAxes parse_splat_axes(const std::string &path, const std::string &value) {
+    if (!is_binary_splat(path)) throw std::invalid_argument("Source axes only apply to binary .splat files.");
+    if (value == "rdf") return hg::GaussianSplatAxes::RDF;
+    if (value == "rub") return hg::GaussianSplatAxes::RUB;
+    throw std::invalid_argument("Expected rdf (Y down) or rub (Y up) for .splat source axes.");
+}
+
+const char *splat_axes_name(hg::GaussianSplatAxes axes) {
+    return axes == hg::GaussianSplatAxes::RUB ? "rub" : "rdf";
+}
+
+hg::GaussianSplatData read_splats(const std::string &path, hg::GaussianSplatAxes axes) {
     hg::GaussianSplatDataResult result;
     if (hg::ends_with(path, ".hgs", hg::insensitive))
         result = hg::ReadGaussianSplatDataFromFile(path.c_str());
     else if (hg::ends_with(path, ".ply", hg::insensitive))
         result = hg::ImportGaussianSplatPLYFromFile(path.c_str());
-    else if (hg::ends_with(path, ".splat", hg::insensitive))
-        result = hg::ImportGaussianSplatBinaryFromFile(path.c_str());
-    else if (hg::ends_with(path, ".spz", hg::insensitive))
+    else if (is_binary_splat(path)) {
+        hg::GaussianSplatImportOptions options;
+        options.binary_axes = axes;
+        result = hg::ImportGaussianSplatBinaryFromFile(path.c_str(), options);
+    } else if (hg::ends_with(path, ".spz", hg::insensitive))
         result = hg::ImportGaussianSplatSPZFromFile(path.c_str());
     else
         throw std::runtime_error("Choose a Gaussian .ply, .splat, .spz or .hgs file.");

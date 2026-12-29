@@ -57,7 +57,7 @@ Setup installs for the current user. The Start menu contains Workbench and both 
 
 ## Build from a published SDK
 
-Install Visual Studio 2022 with **Desktop development with C++**, the Windows SDK and CMake 3.26 or newer. The viewer expects the following packages from the same HARFANG revision. By default, the `install` directory and the viewer checkout are siblings.
+Install Visual Studio 2022 with **Desktop development with C++**, the Windows SDK and CMake 3.26 or newer. The viewer expects the following packages from the same HARFANG 4.0 revision. By default, the `install` directory and the viewer checkout are siblings.
 
 ```text
 install/
@@ -107,27 +107,10 @@ On a headless agent, add `-DVIEWER_GPU_TESTS=OFF` to the configure step. This st
 Skip this section when the three Windows packages are already available. These commands belong to the separate HARFANG build. Run them in a supplier workspace with the engine submodules, FABGen and its Python environment available. Keep each SDK revision in a fresh install directory. Use matching MSVC toolsets and runtime settings for the producer and consumer.
 
 ```powershell
-$prefix = Join-Path $PWD "install"
-$common = @(
-  "-G", "Visual Studio 17 2022", "-A", "x64",
-  "-DCMAKE_INSTALL_PREFIX=$prefix", "-DHG_FABGEN_PATH=$PWD/FABGen",
-  "-DHG_GRAPHIC_API=DX11", "-DHG_USE_GLFW=ON",
-  "-DHG_BUILD_ASSIMP_CONVERTER=OFF", "-DHG_BUILD_FBX_CONVERTER=OFF",
-  "-DHG_BUILD_GLTF_IMPORTER=OFF", "-DHG_BUILD_GLTF_EXPORTER=OFF",
-  "-DHG_BUILD_LEGACY_ARCHIVE=OFF", "-DHG_ENABLE_XMP_AUDIO=OFF",
-  "-DHG_SCENE_PHYSICS_BACKEND=none", "-DHG_ENABLE_RECAST_DETOUR_API=OFF"
-)
-cmake -S harfang3d -B build/hg-sdk @common -DHG_BUILD_CPP_SDK=ON -DHG_BUILD_ASSETC=OFF
-cmake --build build/hg-sdk --config Release --target engine --parallel
-cmake --install build/hg-sdk --config Release
-
-cmake -S harfang3d -B build/hg-tools @common -DHG_BUILD_CPP_SDK=OFF -DHG_BUILD_ASSETC=ON -DHG_BUILD_GAUSS_SIMPLIFY=ON
-cmake --build build/hg-tools --config Release --target assetc --parallel
-cmake --install build/hg-tools --config Release --component assetc
-cmake -E copy_directory harfang3d/core-package "$prefix/core-package"
+.\harfang3d\rebuild_assetc.bat --sdk Release
 ```
 
-The full SDK install supplies the CMake package and ImGui headers. The tool build also prepares the HARFANG fork of GaussSimplify for the optimization inspector. Its first build may download dependencies and requires OpenMP. See the [SDK guide](INTEGRATION_SDK.md) for the separation between the producer and viewer.
+This builds the x64 DX11 SDK and AssetC toolchain together, installs the `cppsdk`, `assetc` and `core-package` components and runs the standalone SDK check. The tool build also prepares the HARFANG fork of GaussSimplify for the optimization inspector. Its first build may download dependencies and requires OpenMP. See the [SDK guide](INTEGRATION_SDK.md) for the separation between the producer and viewer.
 
 ## Native acceptance
 

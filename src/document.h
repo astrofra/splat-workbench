@@ -23,7 +23,9 @@ public:
     explicit Document(std::string reducer);
     ~Document();
 
-    void open(const std::string &path, const std::string &colmap_project = {});
+    void open(const std::string &path, const std::string &colmap_project = {},
+        hg::GaussianSplatAxes axes = hg::GaussianSplatAxes::RDF);
+    void reimport_splat(hg::GaussianSplatAxes axes);
     void optimize();
     void export_as(const std::string &path);
     void train(const TrainingRequest &request);
@@ -47,6 +49,7 @@ public:
 
     std::unique_ptr<Capture> original, optimized;
     std::string path, error, notice;
+    hg::GaussianSplatAxes binary_axes = hg::GaussianSplatAxes::RDF;
     size_t source_bytes = 0;
     Recipe recipe, applied;
     bool show_result = false;
@@ -56,11 +59,13 @@ private:
     std::unique_ptr<Job> job;
     std::shared_ptr<WorkDirectory> recovery;
     std::string recovery_project;
+    std::string colmap_project;
     TrainingStatus last_training;
     hg::TrackballController first_camera;
     float first_fov = vertical_fov;
     void launch(std::unique_ptr<Job> task);
-    void start(Operation operation, const std::string &file, const std::string &colmap_project = {});
+    void start(Operation operation, const std::string &file, const std::string &project = {},
+        hg::GaussianSplatAxes axes = hg::GaussianSplatAxes::RDF);
 };
 
 } // namespace viewer

@@ -149,6 +149,15 @@ void inspect(Document &doc, hg::SceneGaussianSplatRenderContext &ctx, float &bac
     if (capture.count != capture.source_count)
         field("Before import", format_count(capture.source_count));
     field("Source size", file_size(doc.source_bytes));
+    if (format == "SPLAT") {
+        ImGui::BeginDisabled(doc.busy());
+        setting("Source axes", dpi);
+        int axes = doc.binary_axes == hg::GaussianSplatAxes::RUB ? 1 : 0;
+        if (ImGui::Combo("##Source axes", &axes, "Y down (RDF)\0Y up (RUB)\0"))
+            doc.reimport_splat(axes ? hg::GaussianSplatAxes::RUB : hg::GaussianSplatAxes::RDF);
+        hint("Choose Y up for a .splat already in HARFANG coordinates.\nChanging axes reloads the file and clears the optimized preview.");
+        ImGui::EndDisabled();
+    }
     optimization(doc, dpi, action);
     ImGui::BeginDisabled(doc.busy());
     if (button(doc.show_result ? "Export Optimized As..." : "Export Original As...", false, -1))
@@ -692,8 +701,8 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
     if (!error.empty() && doc.recovery_file().empty() && !ImGui::IsPopupOpen("Operation failed"))
         ImGui::OpenPopup("Operation failed");
     if (ImGui::BeginPopupModal("About", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted("Splat Workbench");
-        ImGui::TextDisabled("Powered by HARFANG 3D");
+        ImGui::TextUnformatted("Splat Workbench " VIEWER_VERSION);
+        ImGui::TextDisabled("Powered by HARFANG 3D " VIEWER_HARFANG_VERSION);
         ImGui::TextDisabled("Houseplant by Marcel Padilla (CC BY 4.0)");
         ImGui::TextDisabled("Roboto by Google (Apache 2.0)");
         ImGui::TextDisabled("GaussSimplify by neosu (@szpnygo, 3dgscloud)");

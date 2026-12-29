@@ -3,7 +3,7 @@
     "default": {
       "type": "gaussian-splat",
       "storage": "quantized",
-      "pre-rotate": [180, 0, 0],
+      "splat-axes": "rdf",
       "max-count": 0
     }
   }

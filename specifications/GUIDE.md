@@ -59,6 +59,14 @@ To reopen the PLY from the first camera, supply the original project folder expl
 
 See [OpenSplat integration](OPENSPLAT.md) for accepted files, import budgets and recovery behavior.
 
+## Choose the axes of a binary SPLAT
+
+Headerless `.splat` files carry no axis information. Workbench assumes **Y down (RDF)**, as it does for Gaussian PLY. HARFANG 4.0 converts positions and rotations to Y up on import. Houseplant uses this default. Remove any previous 180° X correction when rebuilding a Y-down source. Existing HGS2 and SPZ files keep their stored orientation.
+
+For a `.splat` already in HARFANG coordinates, select **Inspector → Source axes → Y up (RUB)**. Changing the setting reloads the source and resets the camera and optimized preview on success. Each new file starts with the default. The turntable controls change the camera only.
+
+To open a Y-up capture from the command line, run `"$viewer" --splat-axes rub capture.splat`. For [render jobs](RENDER_JOBS.md) and [evaluation jobs](../documentation/Splat-Workbench.md#binary-splat-coordinates), use `"splat_axes": "rub"`.
+
 ## Reduce your first capture
 
 1. Launch the viewer to open *Houseplant* by Marcel Padilla. For your own capture, drop a file on the window or choose **File → Open…**. Supported inputs include HGS2, binary little-endian Gaussian PLY, headerless 32-byte SPLAT and gzip SPZ v2/v3 without extensions.
@@ -114,7 +122,7 @@ Scroll up to increase speed or down for fine adjustments. The initial speed scal
 
 ## Build on macOS
 
-Use CMake 3.26 or later, Ninja, a C++14 compiler and three matching HARFANG packages. The [SDK integration guide](INTEGRATION_SDK.md) explains how to prepare them independently. The default layout places the following directories next to this repository.
+Use CMake 3.26 or later, Ninja, a C++14 compiler and three matching HARFANG 4.0 packages. The [SDK integration guide](INTEGRATION_SDK.md) explains how to prepare them together. The default layout places the following directories next to this repository.
 
 ```text
 splat-workbench/
@@ -211,4 +219,4 @@ viewer="$PWD/dist/dev/Splat Workbench.app/Contents/MacOS/Splat Workbench"
 
 On Metal, the smoke command captures the complete UI in `build/houseplant-reduced.tga` after reducing the sample to 50,000 splats. Use `--smoke` for the unmodified capture.
 
-See the [project license](../LICENSE) and [Houseplant and Roboto credits](../assets/NOTICE.txt). The bundled sample is rotated 180° around X and encoded as quantized HGS2 at build time. Direct imports preserve the source axes. The packaged `licenses` folder includes the GaussSimplify and dependency notices.
+See the [project license](../LICENSE) and [Houseplant and Roboto credits](../assets/NOTICE.txt). The build converts Houseplant from RDF into quantized HGS2 using the same orientation as direct import. The packaged `licenses` folder includes the GaussSimplify and dependency notices.

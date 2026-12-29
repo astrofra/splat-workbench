@@ -1,10 +1,16 @@
 # Splat Workbench for AI agents
 
-Splat Workbench 1.0.0 · Render format 1 · Training format 1 · [Illustrated guide for 0.4.0](https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.pdf)
+Splat Workbench 1.1.0 · Render format 1 · Training format 1 · [Illustrated guide for 0.4.0](https://github.com/astrofra/splat-workbench/blob/main/documentation/Splat-Workbench.pdf)
 
 Use this guide with Codex, Claude Code or another agent that can run commands and inspect images. In a checkout, the companion PDF is beside this file in `documentation/`.
 
 In the interactive viewer, **View → Orbit mode** offers **Trackball** for free rotation and **Turntable (Y up)** or **Turntable (Z up)** for a level horizon. In Trackball mode, move the pointer near the rim to reveal the guide circle. Double-click in the 3D view or press **R** to reset the camera without switching modes. These controls affect navigation only. They leave model coordinates and offline renders unchanged.
+
+### Binary SPLAT coordinates
+
+HARFANG 4.0 treats headerless `.splat` files as right/down/forward (RDF) by default. It converts positions and orientations to right/up/back (RUB) before framing the capture. Remove any extra 180° X rotation previously used to correct a Y-down source. Existing HGS2 and SPZ files keep their stored orientation.
+
+For a `.splat` that already uses Y up, choose **Inspector → Source axes → Y up (RUB)** or launch the viewer with `--splat-axes rub capture.splat`. In a render job or an `evaluate` job, set the top-level field `"splat_axes": "rub"`. The only accepted values are `"rdf"` and `"rub"`. Use the field only with a binary `.splat` input or model. The manifest records the input axes even when the job exports a PLY. Keep the same setting when replaying the source file.
 
 ### Gaussian PLY coordinates
 

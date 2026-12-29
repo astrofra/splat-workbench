@@ -32,6 +32,13 @@ def validate(cwd):
     run(cwd, "--render", "-", data="{", code=2)
     run(cwd, "--render", "absent.json", code=1)
     reject(cwd, width=0)
+    reject(cwd, splat_axes="rub")
+    reject(cwd, input="example.ply", splat_axes="rdf")
+    reject(cwd, input="example.splat", splat_axes="xyz")
+    reject(cwd, input="example.splat", splat_axes=1)
+    for args in (["--splat-axes", "rub"], ["file.spz", "--splat-axes", "rdf"],
+                 ["file.splat", "--splat-axes", "unknown"], ["file.splat", "--splat-axes", "rub", "--splat-axes", "rdf"]):
+        assert subprocess.run([str(viewer), *args], cwd=cwd, capture_output=True, timeout=10).returncode == 2
     reject(cwd, fps=2.1)
     reject(cwd, shots=[])
     reject(cwd, shots=[{"name": "../unsafe"}])
@@ -68,6 +75,32 @@ def calibrated_view(cwd):
     left, top, right, bottom = frame["bounds_px"]
     assert abs((left + right) / 2 - 256 * (.3 + .8 * .5 / 5)) < 1
     assert abs((top + bottom) / 2 - 200 * (.65 - .9 * .25 / 5)) < 1
+
+    # The same asymmetric point in either headerless source frame must project at the same pixel.
+    for axes, sign in (("rdf", -1), ("rub", 1)):
+        path = cwd / (axes + ".SPLAT")
+        path.write_bytes(b"".join(struct.pack("<6f8B", .5, -.25 * sign, z * sign, .02, .02, .02,
+                                              255, 255, 255, 255, 255, 128, 128, 128) for z in (4.99, 5.01)))
+        job.update(input=path.name, output_dir=axes)
+        if axes == "rub":
+            job["splat_axes"] = axes
+        report = run(cwd, "--render", "-", data=json.dumps(job))
+        manifest = json.loads(Path(report["manifest"]).read_bytes())
+        assert report["splat_axes"] == manifest["splat_axes"] == axes
+        assert report["capture"]["center"] == [.5, -.25, 5]
+        assert not report["outputs"][0]["blank_frames"]
+        helper = Path(__file__).resolve().parents[1] / "examples/refocus.py"
+        detail = subprocess.check_output([sys.executable, str(helper), report["manifest"], "view",
+                                          "88", "121", "detail"], cwd=cwd, timeout=10)
+        assert json.loads(detail)["splat_axes"] == axes
+    assert (cwd / "rdf/view.png").read_bytes() == (cwd / "rub/view.png").read_bytes()
+    # Before Workbench 1.1 the viewer treated raw .splat data as already Y-up.
+    del manifest["splat_axes"]
+    legacy = cwd / "legacy.json"
+    legacy.write_text(json.dumps(manifest))
+    detail = subprocess.check_output([sys.executable, str(helper), str(legacy), "view",
+                                      "88", "121", "detail"], cwd=cwd, timeout=10)
+    assert json.loads(detail)["splat_axes"] == "rub"
 
 
 def snapshots(cwd):

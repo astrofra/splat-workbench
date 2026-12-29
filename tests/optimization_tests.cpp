@@ -80,6 +80,27 @@ int main(int argc, char **argv) {
     doc.open(argv[3]);
     CHECK(wait(doc) == Operation::opening && doc.original->count == 113648 && !doc.optimized);
     CHECK(!hg::Exists(original_path.c_str()));
+    // Cooking Houseplant and opening its raw source must apply the same single frame conversion.
+    CHECK(doc.binary_axes == hg::GaussianSplatAxes::RDF);
+    doc.optimize(); // Same quantization and full count as the bundled sample.
+    CHECK(wait(doc) == Operation::optimizing && read_splats(doc.optimized->path).base == original.base);
+    const auto rdf = read_splats(doc.original->path);
+    doc.reimport_splat(hg::GaussianSplatAxes::RUB);
+    CHECK(wait(doc) == Operation::opening && !doc.optimized && !doc.show_result);
+    CHECK(doc.binary_axes == hg::GaussianSplatAxes::RUB);
+    const auto rub = read_splats(doc.original->path);
+    CHECK(rub.count == rdf.count && rub.bounds_min.y == -rdf.bounds_max.y && rub.bounds_max.z == -rdf.bounds_min.z);
+    for (size_t i = 0; i < rub.base.size(); i += 16) {
+        const auto *a = rdf.base.data() + i, *b = rub.base.data() + i;
+        CHECK(a[0] == b[0] && a[1] == -b[1] && a[2] == -b[2]);
+        // The WXYZ quaternion also changes by a half turn about X, up to sign.
+        const float dot = a[8] * b[9] - a[9] * b[8] + a[10] * b[11] - a[11] * b[10];
+        CHECK(std::abs(std::abs(dot) - 1.f) < 1e-5f);
+    }
+    doc.reimport_splat(hg::GaussianSplatAxes::RDF);
+    doc.cancel();
+    CHECK(wait(doc) == Operation::idle && doc.binary_axes == hg::GaussianSplatAxes::RUB);
+    CHECK(read_splats(doc.original->path).base == rub.base);
     doc.close();
 
     // Test an already reduced HGS with a source count larger than the current count.

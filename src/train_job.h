@@ -1,6 +1,7 @@
 #pragma once
 
 #include "opensplat.h"
+#include <engine/gaussian_splat_data.h>
 #include <json.hpp>
 
 namespace viewer {
@@ -27,9 +28,9 @@ struct Quality {
 void check_quality(Quality &quality, const ProjectInfo &info);
 float minimum_radius(const ProjectInfo &info, const std::array<double, 3> &center);
 void check_radius(Background &bg, const ProjectInfo &info, const ProjectInfo &validation);
-Json materialize(const Background &bg, const ProjectInfo &info, const std::string &input,
+Json materialize(const Background &bg, const ProjectInfo &info, const std::string &input, hg::GaussianSplatAxes axes,
     const std::string &output, const std::atomic<bool> &cancel);
-Json measure(const Quality &quality, const ProjectInfo &reference, const std::string &input,
+Json measure(const Quality &quality, const ProjectInfo &reference, const std::string &input, hg::GaussianSplatAxes axes,
     const std::string &output, const std::string &assets, const std::atomic<bool> &cancel);
 
 } // namespace generation

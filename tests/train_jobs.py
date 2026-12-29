@@ -50,6 +50,29 @@ def check_layer(bg):
         assert abs(sum(a * b for a, b in zip(p, axis)) / bg["radius"] - 1) < 1e-5
 
 
+def evaluate_splat(root, project):
+    model = root / "already-up.splat"
+    model.write_bytes(b"".join(struct.pack("<6f8B", x, .25, 5, .15, .1, .05,
+                                           255, 128, 64, 255, 255, 128, 128, 128) for x in (-.5, .5)))
+    base = dict(mode="evaluate", project=str(project), model=str(model), splat_axes="rub")
+    if "--gpu" in sys.argv:
+        base["quality"] = {"width": 64, "views": 1}
+    result = job(dict(base, output_dir=str(root / "direct"), export_hgs=True))
+    assert result["splat_axes"] == "rub" and Path(result["hgs"]).is_file()
+    assert json.loads((root / "direct/job.json").read_bytes())["splat_axes"] == "rub"
+    if "--gpu" in sys.argv:
+        replay = json.loads(Path(result["quality"]["render_job"]).read_bytes())
+        assert replay["splat_axes"] == "rub" and result["quality"]["blank_views"] == 0
+    for step, settings in (("optimization", {"method": "uniform", "quantized": False}),
+                           ("background", {"radius": 30, "count": 256})):
+        result = job({**base, "output_dir": str(root / step), step: settings})
+        assert result["splat_axes"] == "rub" and result["ply_coordinate_system"] == "RDF"
+        row = Path(result["model"]).read_bytes().split(b"end_header\n", 1)[1]
+        assert struct.unpack_from("<3f", row) == (-.5, -.25, -5)
+        if "--gpu" in sys.argv:
+            assert "splat_axes" not in json.loads(Path(result["quality"]["render_job"]).read_bytes())
+
+
 def run(root):
     project = root / "création"
     scene(project)
@@ -58,6 +81,7 @@ def run(root):
     schema = invoke("--train-schema")
     sample = invoke("--train-example")
     assert schema["properties"]["version"]["const"] == sample["version"] == 1
+    assert schema["properties"]["splat_axes"]["enum"] == ["rdf", "rub"]
     assert "validation_stride" in schema["properties"]["sfm"]["properties"]
     inspect = {"mode": "inspect", "project": project.name}
     path = root / "inspect.json"
@@ -70,11 +94,14 @@ def run(root):
     invoke("--train-json", json.dumps(dict(inspect, plugin="unsafe")), expected=2)
     for invalid in [dict(images="also-images"), dict(version=2), dict(training={"downscale": 3}),
                     dict(quality={"views": 129}), dict(background={}), dict(output_dir=str(project / "out")),
-                    dict(training={"center": True}, quality={}), dict(mode="evaluate")]:
+                    dict(training={"center": True}, quality={}), dict(mode="evaluate"), dict(splat_axes="rub"),
+                    dict(mode="evaluate", model="a.ply", splat_axes="rdf"),
+                    dict(mode="evaluate", model="a.splat", splat_axes="bad")]:
         job(dict(base, **invalid), 2)
     assert not (project / "out").exists() and not (root / "result").exists()
     job(dict(base, output_dir=str(project.parent)), 1)
     job(dict(base, background={"radius": 0.1}, output_dir=str(root / "small")), 1)
+    evaluate_splat(root, project)
     if "--bundled" not in sys.argv:
         return
     assert info["trainer"]["available"] and info["trainer"]["bundled"]

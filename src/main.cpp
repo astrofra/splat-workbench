@@ -2,6 +2,7 @@
 #include "opensplat.h"
 #include "train_job.h"
 #include "render_job.h"
+#include "splat_io.h"
 #include "work_directory.h"
 
 #include <engine/assets.h>
@@ -19,6 +20,7 @@
 #include <chrono>
 #include <cmath>
 #include <iostream>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -36,6 +38,7 @@ const char title[] = "Splat Workbench";
 
 struct Options {
     std::string file, screenshot, colmap_project;
+    hg::GaussianSplatAxes binary_axes = hg::GaussianSplatAxes::RDF;
     bool smoke = false, reduce = false;
 };
 
@@ -214,8 +217,8 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
     auto context = hg::CreateSceneGaussianSplatRenderContextFromAssets("core/gaussian_splatting");
     Document doc(reducer_path(assets));
     const auto sample = hg::PathJoin(assets, "samples/plant.hgs");
-    std::string pending = options.file.empty() ? sample : options.file;
-    auto pending_project = options.colmap_project;
+    doc.open(options.file.empty() ? sample : options.file, options.colmap_project, options.binary_axes);
+    std::string pending;
     hg::SetWindowDropCallback(window, on_drop);
     CameraDrag drag;
     hg::Keyboard keyboard;
@@ -248,8 +251,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             dropped_file.clear();
         }
         if (!pending.empty()) {
-            doc.open(pending, pending_project);
-            pending_project.clear();
+            doc.open(pending);
             pending.clear();
         }
         const auto completed = doc.poll(float(w) / h);
@@ -457,19 +459,30 @@ int launch(const std::vector<std::string> &args) {
     if (!args.empty() && args[0].find("--render") == 0)
         return render_cli(args, asset_directory());
     Options options;
+    const std::string *axes = nullptr;
     for (size_t i = 0; i < args.size(); ++i) {
         const auto &arg = args[i];
         if (arg == "--smoke") options.smoke = true;
         else if (arg == "--smoke-reduce") options.smoke = options.reduce = true;
         else if (arg == "--screenshot" && i + 1 < args.size()) options.screenshot = args[++i];
         else if (arg == "--colmap-view" && i + 1 < args.size()) options.colmap_project = args[++i];
+        else if (arg == "--splat-axes" && !axes && i + 1 < args.size()) axes = &args[++i];
         else if (!arg.empty() && arg.front() != '-' && options.file.empty()) options.file = arg;
         else {
-            std::cerr << "Usage: splat-workbench [file.hgs|.ply|.splat|.spz] [--colmap-view project] [--smoke|--smoke-reduce] [--screenshot output-stem]\n"
+            std::cerr << "Usage: splat-workbench [file.hgs|.ply|.splat|.spz] [--splat-axes rdf|rub] [--colmap-view project] [--smoke|--smoke-reduce] [--screenshot output-stem]\n"
+                         "       --splat-axes applies only to .splat files. Use rdf (Y down, default) or rub (Y up).\n"
                          "       splat-workbench --render job.json | --render - | --render-json JSON | --render-example\n"
                          "       splat-workbench --train job.json | --train - | --train-json JSON | --train-example | --train-schema\n"
                          "       splat-workbench --check-bundled-trainer\n";
             return arg == "--help" ? 0 : 2;
+        }
+    }
+    if (axes) {
+        try {
+            options.binary_axes = parse_splat_axes(options.file, *axes);
+        } catch (const std::invalid_argument &error) {
+            std::cerr << "--splat-axes: " << error.what() << '\n';
+            return 2;
         }
     }
     // Window initialization can switch the working directory to the app bundle.

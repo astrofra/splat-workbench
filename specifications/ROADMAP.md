@@ -4,7 +4,9 @@
 
 **Build the viewer as a standalone C++14 application.** Build and install the HARFANG C++ SDK first. A separate CMake project then links the viewer against the SDK’s installed `hg::` targets. Conversion tools run as separate processes. HARFANG Studio provides the visual reference.
 
-**Version 1.0.0** adopts [RDF axes for Gaussian PLY](../documentation/Splat-Workbench.md#gaussian-ply-coordinates) across desktop and batch workflows. It requires the updated HARFANG 3.5.0 SDK and tools. Older Y-up PLY files need conversion or retraining.
+**Version 1.1.0** uses the HARFANG 4.0 SDK and tools. Binary [SPLAT imports](../documentation/Splat-Workbench.md#binary-splat-coordinates) default to RDF. The inspector, desktop command line and JSON jobs support a RUB override for Y-up sources.
+
+**Version 1.0.0** introduced [RDF axes for Gaussian PLY](../documentation/Splat-Workbench.md#gaussian-ply-coordinates) across desktop and batch workflows. Older Y-up PLY files need conversion or retraining.
 
 **Version 0.4.0 on macOS ARM64.** [JSON render jobs](RENDER_JOBS.md) automate stills, numbered PNG sequences and offline H.264 video. Camera and coverage metadata enable repeatable comparisons. The desktop inspector and command line share depth, SH energy, base color and projected size views.
 

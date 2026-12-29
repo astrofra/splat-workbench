@@ -17,6 +17,8 @@ JSON
 
 Use the requested capture path for `input`. For arbitrary paths, serialize the job with a JSON library. Read the one-line response, then open the returned PNG paths with the image viewer. A successful process can still show an empty view. Check `blank_frames` and `frames[shot_name][index].bounds_px` in the manifest.
 
+For a binary `.splat`, the default is Y down. Set `"splat_axes": "rub"` for a Y-up source. When replaying the same file, keep the manifest's `splat_axes` value. The refocus helper also handles older `.splat` manifests, which used the stored axes unchanged.
+
 For a closer look, copy `eye`, `target` and `fov` into a new job's `camera` object and `clip` into its own field. Reduce `fov` or change `target` to reframe. Keep the camera and clipping range unchanged for before-and-after comparisons. SH0 captures have no directional energy. The depth colors show blended splat centers, so use them as a visual diagnostic. Job paths resolve from the job file or from the current directory when using stdin. Use a new output directory for each run.
 
 ## Aim at a feature in a first image

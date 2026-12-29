@@ -1,12 +1,12 @@
 # HARFANG C++ SDK integration
 
-This guide covers milestones M0 through M4 of the [development roadmap](ROADMAP.md) and records the checks performed on December 19, 2026.
-
-**Splat Workbench 1.0.0 requires HARFANG 3.5.0 or a compatible later SDK.** The earlier macOS ARM64 checks used HARFANG 3.4.0 and verified C++14 compatibility and HGS2 rendering in a Metal window. The [Windows x64 guide](WINDOWS.md) covers the SDK build, presets and native tests.
+**Splat Workbench 1.1.0 requires the HARFANG 4.0 C++ SDK and matching tools.** The [Windows x64 guide](WINDOWS.md) covers the DX11 packages, presets and native tests. The [earlier verification results](#4-test-results-and-limitations) document the original SDK integration.
 
 ## Boundary between the two projects
 
-Install the SDK and tools from the same HARFANG revision. The viewer requires `hg::ConvertGaussianSplatToPLYFrame` and the matching RDF-aware `ImportGaussianSplatPLY`. Rebuild both the C++ SDK and `gsplatc` before rebuilding Workbench. A standalone reducer receives and returns RDF PLY files. HGS2 previews and camera poses remain in project coordinates.
+Build the SDK, AssetC toolchain and shaders from the same HARFANG revision. Both the runtime importer and `gsplatc` convert binary SPLAT and Gaussian PLY from RDF to RUB by default. For a binary source already in RUB, Workbench passes `hg::GaussianSplatAxes::RUB` in `hg::GaussianSplatImportOptions::binary_axes`. The equivalent AssetC profile setting is `"splat-axes": "rub"`.
+
+HGS2 previews and camera poses remain in project coordinates. The viewer calls `hg::ConvertGaussianSplatToPLYFrame` for PLY exports, including files exchanged with the standalone reducer.
 
 | HARFANG build output | How the viewer uses it |
 | --- | --- |
@@ -20,23 +20,13 @@ In the revision reviewed, `harfang3d-studio/CMakeLists.txt` calls `add_subdirect
 
 ## 1. Build and install the SDK before configuring the viewer
 
-This example uses Ninja on macOS with Apple Silicon. Run it from the directory containing `harfang3d/`, `FABGen/`, and `splat-workbench/`. This step requires the engine submodules and a working Python environment for FABGen. It can start from an empty build directory.
+On Apple Silicon, run the following command from the directory containing `harfang3d/`, `FABGen/` and the viewer checkout. Install the engine submodules, Xcode command line tools, CMake 3.26+, Python 3 and libomp first.
 
 ```sh
-cmake -S harfang3d -B build/hg-sdk -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/install" \
-  -DHG_FABGEN_PATH="$PWD/FABGen" \
-  -DPython3_EXECUTABLE="$PWD/.venv-fabgen/bin/python3" \
-  -DHG_BUILD_CPP_SDK=ON -DHG_BUILD_ASSETC=OFF -DHG_GRAPHIC_API=MTL \
-  -DHG_BUILD_ASSIMP_CONVERTER=OFF -DHG_BUILD_FBX_CONVERTER=OFF \
-  -DHG_BUILD_GLTF_IMPORTER=OFF -DHG_BUILD_GLTF_EXPORTER=OFF \
-  -DHG_BUILD_LEGACY_ARCHIVE=OFF -DHG_ENABLE_XMP_AUDIO=OFF \
-  -DHG_SCENE_PHYSICS_BACKEND=none -DHG_ENABLE_RECAST_DETOUR_API=OFF
-cmake --build build/hg-sdk --config Release --target engine --parallel 6
-cmake --install build/hg-sdk --config Release
+BUILD_JOBS=6 bash harfang3d/rebuild_essentials.sh --sdk Release
 ```
 
-**Installation detail for this revision** — `HG_BUILD_CPP_SDK=ON` enables SDK generation. With Ninja, the `engine` target builds the engine and its dependencies. The name `cppsdk` refers to an installation component. Installing only `--component cppsdk` omitted `harfangConfig.cmake`, `harfangConfigVersion.cmake`, and the ImGui headers. A full install of the dedicated SDK configuration above includes all three.
+The SDK build enables `HG_BUILD_CPP_SDK`, `HG_BUILD_ASSETC` and `HG_BUILD_GAUSS_SIMPLIFY`. It installs the `cppsdk`, `assetc` and `core-package` components under `install/` and tests a separate C++ consumer. If you have published packages, point `HG_DIST` at their common parent and skip the engine build.
 
 Check that `install/cppsdk/` contains the following files and directories.
 
@@ -55,7 +45,7 @@ cmake_minimum_required(VERSION 3.26)
 project(sdk_probe LANGUAGES CXX)
 set(HG_CPPSDK_PATH "" CACHE PATH "Installed HARFANG cppsdk directory")
 find_package(Threads REQUIRED)
-find_package(harfang CONFIG REQUIRED COMPONENTS cppsdk
+find_package(harfang 4.0.0 CONFIG REQUIRED COMPONENTS cppsdk
              PATHS "${HG_CPPSDK_PATH}" NO_DEFAULT_PATH)
 
 add_executable(sdk_probe main.cpp)
@@ -107,22 +97,17 @@ cmake --install out --config Release --component viewer
 
 On the test machine, the install step placed `libglfw3.dylib` and `liblua54.dylib` alongside the executable. The program still loaded the file after the package moved to a path containing spaces and accented characters. Leave the development SDK out of the end-user distribution.
 
-## 3. Package tools and shaders separately
+## 3. Compile the viewer assets
 
-The SDK build above leaves existing tools untouched. To rebuild them, use **a separate CMake build directory** with `HG_BUILD_CPP_SDK=OFF`, `HG_BUILD_ASSETC=ON`, and `HG_BUILD_GAUSS_SIMPLIFY=ON`. Keep the remaining minimal options from step 1. Build the `assetc` target and install the `assetc` component. HARFANG’s build defines the dependencies on `gsplatc` and `gauss_simplify_external`.
+Use the tools and core package installed in step 1. Check that `gsplatc --help` lists `--splat-axes rdf|rub`. A 3.x compiler may leave raw SPLAT data upside down in the bundled HGS2.
 
 - **C++ standards** — The viewer uses C++14. The `gsplatc` and `gauss_simplify` executables use C++17. GaussSimplify builds as an external project with CMake 3.26 or later and OpenMP. Keep the pinned fork revision, its license notices, and the OpenMP runtime. The first tool build may download dependencies.
-- **Shader bundle** — When packaging HARFANG, include `core/gaussian_splatting/*`, `core/shader/*.sh`, and the `_vs.sc`, `_fs.sc`, and `_varying.def` files for both `imgui` and `imgui_image`. Preserve the directory structure so relative includes resolve. See `harfang3d/tools/package_gaussian_splatting.cmake` for a working example. The `cppsdk/` installation does not include this bundle automatically.
+- **Shader bundle** — The build reads `core/gaussian_splatting/*`, `core/shader/*.sh` and the ImGui shader sources from the installed `core-package`. Preserve the directory structure so relative includes resolve.
+
 - **Viewer build** — Combine the shader bundle with the viewer’s own assets and run `assetc -api MTL -platform osx assets assets_compiled`. On Windows, use `-api DX11 -platform windows`. At startup, mount only compiled assets. Resolve package and executable paths relative to the application, independently of the current working directory.
 - **Distribution** — The [reducer packaging target](../cmake/Reducer.cmake) reads `assetc/toolchains/host-…-target-…/`. It installs GaussSimplify with its OpenMP runtime in `Contents/Helpers` on macOS or `tools/` on Windows and copies the matching license notices. The viewer handles user files through the public SDK and a float PLY interchange writer. Only the build needs `gsplatc`. Sign the bundled helper and its OpenMP library before signing any future macOS release.
 
-To publish the full matching core package from the workspace root, run the following command as part of the HARFANG packaging step. The viewer reads only the installed copy. Use a fresh package directory when changing revisions.
-
-```sh
-cmake -E copy_directory harfang3d/core-package install/core-package
-```
-
-Once all three packages are available, follow the [viewer build instructions](GUIDE.md#build-on-macos). The [asset build](../cmake/Assets.cmake) selects the required shaders and compiles the bundled Houseplant source. Its `.meta` settings apply a 180° X rotation and preserve all 113,648 splats.
+Follow the [viewer build instructions](GUIDE.md#build-on-macos). The [asset build](../cmake/Assets.cmake) compiles Houseplant with `"splat-axes": "rdf"` and all 113,648 splats. The SDK performs the only axis conversion. The optimization test compares the decoded sample with a full-count quantized preview of the raw file.
 
 To reproduce the reference reduction on the development machine, run the following commands from the workspace root.
 
@@ -153,6 +138,10 @@ cmake --build build/windows-x64-full --config Release --target installer
 Validate installation, upgrade, and removal using the [version 1.0 acceptance checklist](ROADMAP.md#version-10-acceptance-checklist).
 
 ## 4. Test results and limitations
+
+On macOS ARM64 with HARFANG 4.0.0, the Release build passed all eight CTest checks with Metal enabled. The installed viewer rendered Houseplant upright from both the raw source and the bundled HGS2. Two equivalent RDF and RUB fixtures produced identical calibrated PNGs. The tests also cover axis selection during evaluation, PLY export and cancellation of a reimport.
+
+### Earlier checks with HARFANG 3.4
 
 The reference environment used HARFANG `b5b633f` (3.4.0), Studio `f81ee30`, FABGen `bbfd559`, Apple Clang 15, CMake 4.5.1, Ninja, and Dear ImGui 1.87. The tests used a fresh Release build of the SDK and the existing conversion tools in `install/assetc`. The installed reducer reports version 0.2.0. HARFANG pins the Astrofra `harfang-quality` fork to `ba1d478439ba9d50cb910310373a0c34f3224889`.
 

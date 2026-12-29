@@ -38,6 +38,7 @@ struct Job {
     hg::TrackballController first_camera;
     float first_fov = vertical_fov;
     std::string colmap_project;
+    hg::GaussianSplatAxes binary_axes = hg::GaussianSplatAxes::RDF;
     bool has_training_view = false;
     bool recoverable = false, unverified = false;
     std::unique_ptr<Capture> next;
@@ -74,7 +75,7 @@ struct Job {
         if (hg::ends_with(source, ".hgs", hg::insensitive)) {
             copy_hgs();
         } else {
-            auto data = read_splats(source);
+            auto data = read_splats(source, binary_axes);
             if (canceled) return;
             stage = "Preparing preview";
             write_hgs(data, output, false);
@@ -258,13 +259,14 @@ Document::~Document() {
     if (recovery) recovery->path.clear();
 }
 
-void Document::start(Operation operation, const std::string &file, const std::string &colmap_project) {
+void Document::start(Operation operation, const std::string &file, const std::string &project, hg::GaussianSplatAxes axes) {
     if (busy() || (operation != Operation::opening && !original)) return;
     error.clear();
     notice.clear();
     auto task = std::make_unique<Job>();
     task->operation = operation;
-    task->colmap_project = colmap_project;
+    task->colmap_project = project;
+    task->binary_axes = axes;
     task->recipe = recipe;
     task->reducer = reducer;
     if (operation == Operation::exporting) {
@@ -326,7 +328,14 @@ void Document::save_recovered(const std::string &file) {
     launch(std::move(task));
 }
 
-void Document::open(const std::string &file, const std::string &project) { start(Operation::opening, file, project); }
+void Document::open(const std::string &file, const std::string &project, hg::GaussianSplatAxes axes) {
+    start(Operation::opening, file, project, axes);
+}
+
+void Document::reimport_splat(hg::GaussianSplatAxes axes) {
+    if (is_binary_splat(path) && axes != binary_axes) open(path, colmap_project, axes);
+}
+
 void Document::optimize() { start(Operation::optimizing, {}); }
 void Document::export_as(const std::string &file) { start(Operation::exporting, file); }
 void Document::cancel() { if (job) job->canceled = true; }
@@ -336,6 +345,8 @@ void Document::close() {
     original.reset();
     optimized.reset();
     path.clear();
+    colmap_project.clear();
+    binary_axes = hg::GaussianSplatAxes::RDF;
     notice.clear();
     error.clear();
     show_result = false;
@@ -414,6 +425,8 @@ Operation Document::poll(float aspect) {
         completed->next->attach(aspect);
         if (completed->operation == Operation::opening) {
             path = completed->source;
+            colmap_project = completed->colmap_project;
+            binary_axes = completed->binary_axes;
             source_bytes = completed->source_bytes;
             original = std::move(completed->next);
             first_camera = completed->first_camera;

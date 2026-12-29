@@ -32,6 +32,7 @@ struct Shot {
 
 struct RenderJob {
     std::string input, output;
+    hg::GaussianSplatAxes binary_axes = hg::GaussianSplatAxes::RDF;
     int width = 1280, height = 720, fps = 30;
     hg::Vec3 background{.13f, .13f, .13f};
     std::vector<Shot> shots;

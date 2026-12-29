@@ -46,7 +46,7 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
     "steps": [
       {
         "title": "Send the job",
-        "text": "Use `--render -` for stdin. For your own capture, replace `@houseplant` with its path and omit `clip`. With `--render job.json`, paths resolve relative to the job file. Use a new `output_dir` each time."
+        "text": "Use `--render -` for stdin. Replace `@houseplant` with your file path and omit `clip`. Binary `.splat` defaults to Y down. For Y up, add `\"splat_axes\": \"rub\"`. Use a new `output_dir` for each job."
       },
       {
         "title": "Read the response",
@@ -327,6 +327,6 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       ]
     }
   ],
-  "version": "1.0.0",
+  "version": "1.1.0",
   "stem": "Splat-Workbench"
 });

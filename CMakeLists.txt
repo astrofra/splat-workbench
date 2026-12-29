@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.26)
-project(splat_workbench VERSION 1.0.0 LANGUAGES CXX)
+project(splat_workbench VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,7 +23,8 @@ if(NOT HG_ASSETC_PATH)
 endif()
 
 foreach(file cmake/harfangConfig.cmake cmake/cppsdkTargets.cmake
-             include/engine/scene_gaussian_splat.h include/extern/imgui/imgui.h include/extern/json/json.hpp)
+             include/engine/gaussian_splat_data.h include/engine/scene_gaussian_splat.h
+             include/extern/imgui/imgui.h include/extern/json/json.hpp)
     if(NOT EXISTS "${HG_CPPSDK_PATH}/${file}")
         message(FATAL_ERROR "Missing ${file} in ${HG_CPPSDK_PATH}. Set HG_CPPSDK_PATH to a complete installed SDK.")
     endif()
@@ -31,7 +32,7 @@ endforeach()
 find_package(Threads REQUIRED)
 # Avoid reusing a cached package from a different SDK installation.
 set(harfang_DIR "${HG_CPPSDK_PATH}/cmake")
-find_package(harfang 3.5.0 CONFIG REQUIRED COMPONENTS cppsdk PATHS "${HG_CPPSDK_PATH}" NO_DEFAULT_PATH)
+find_package(harfang 4.0.0 CONFIG REQUIRED COMPONENTS cppsdk PATHS "${HG_CPPSDK_PATH}" NO_DEFAULT_PATH)
 message(STATUS "HARFANG ${HG_VERSION} (${HG_GRAPHIC_API}) from ${harfang_DIR}")
 
 set(viewer splat-workbench)
@@ -75,6 +76,7 @@ endif()
 add_executable(${viewer} MACOSX_BUNDLE src/main.cpp src/ui.cpp src/ui.h src/batch.cpp src/video.cpp src/video.h
     src/train_job.cpp src/train_job.h src/train_quality.cpp)
 target_link_libraries(${viewer} PRIVATE viewer_core)
+target_compile_definitions(${viewer} PRIVATE VIEWER_VERSION="${PROJECT_VERSION}" VIEWER_HARFANG_VERSION="${HG_VERSION}")
 set_target_properties(${viewer} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_dir}")
 add_dependencies(${viewer} viewer_assets viewer_reducer)
 set(training_files

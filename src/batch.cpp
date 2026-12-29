@@ -1,5 +1,6 @@
 #include "render_job.h"
 #include "document.h"
+#include "splat_io.h"
 #include "video.h"
 #include "work_directory.h"
 
@@ -151,7 +152,7 @@ Json render_job(const RenderJob &job, const std::string &assets, const std::atom
     Session session;
     session.start(assets);
     Document doc("");
-    doc.open(job.input == "@houseplant" ? hg::PathJoin(assets, "samples/plant.hgs") : job.input);
+    doc.open(job.input == "@houseplant" ? hg::PathJoin(assets, "samples/plant.hgs") : job.input, {}, job.binary_axes);
     while (doc.busy()) {
         doc.poll(job.aspect());
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -169,6 +170,7 @@ Json render_job(const RenderJob &job, const std::string &assets, const std::atom
         {"capture", {{"splats", capture.count}, {"source_splats", capture.source_count}, {"sh_degree", capture.degree},
             {"center", xyz(capture.camera.center)}, {"radius", capture.camera.radius}}},
         {"manifest", hg::PathJoin(job.output, "manifest.json")}, {"outputs", Json::array()}};
+    if (is_binary_splat(job.input)) report["splat_axes"] = splat_axes_name(job.binary_axes);
     Json details = Json::object();
     for (const auto &s : job.shots) {
         set_display(renderer.context, s.mode);

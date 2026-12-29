@@ -43,12 +43,16 @@ def main():
     if not 5 <= fov <= 150:
         parser.error("FOV must be between 5 and 150 degrees.")
     target = aim(frame, w, h, args.x, args.y)
-    print(json.dumps({
+    job = {
         "input": report["input"], "output_dir": str(args.output_dir.resolve()),
         "width": w, "height": h, "background": report["background"],
         "camera": {"eye": frame["eye"], "target": target, "fov": fov},
         "shots": [{"name": mode, "mode": mode} for mode in ("color", "depth", "sh", "size")],
-    }))
+    }
+    if report["input"].lower().endswith(".splat"):
+        # Older manifests predate axis selection and used the stored coordinates unchanged.
+        job["splat_axes"] = report.get("splat_axes", "rub")
+    print(json.dumps(job))
 
 
 if __name__ == "__main__":

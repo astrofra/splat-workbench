@@ -30,6 +30,11 @@
       "minLength": 1,
       "pattern": "^[^\\u0000]+$"
     },
+    "splat_axes": {
+      "description": "Source axes for binary .splat models in evaluate mode. Use rub for an already Y-up capture.",
+      "enum": ["rdf", "rub"],
+      "default": "rdf"
+    },
     "output_dir": {
       "type": "string",
       "minLength": 1,
@@ -300,6 +305,15 @@
     ]
   },
   "allOf": [
+    {
+      "if": { "required": ["splat_axes"] },
+      "then": {
+        "required": ["model"],
+        "properties": {
+          "model": { "pattern": "\\.[sS][pP][lL][aA][tT]$" }
+        }
+      }
+    },
     {
       "if": {
         "properties": {

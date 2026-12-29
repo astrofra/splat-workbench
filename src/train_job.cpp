@@ -130,6 +130,7 @@ struct Options {
     Quality quality;
     Json sfm;
     Path output, images, model;
+    hg::GaussianSplatAxes binary_axes = hg::GaussianSplatAxes::RDF;
     std::string mode, device;
     bool qa = false, sphere = false, hgs = false, optimize = false;
     Recipe recipe;
@@ -140,7 +141,7 @@ struct Options {
     }
 
     explicit Options(const Json &o, const Path &base) {
-        fields(o, {"version", "mode", "output_dir", "project", "images", "model", "layout", "sfm", "training",
+        fields(o, {"version", "mode", "output_dir", "project", "images", "model", "splat_axes", "layout", "sfm", "training",
             "background", "quality", "optimization", "export_hgs", "timeout_seconds"});
         integer(o, "version", 1, 1, 1);
         mode = choice(o, "mode", {"train","inspect","prepare","evaluate"});
@@ -158,6 +159,7 @@ struct Options {
         require((mode == "inspect") == !o.contains("output_dir"), "Use a new output_dir for all modes except inspect.");
         if (mode != "inspect") output = absolute("output_dir");
         if (mode == "evaluate") model = absolute("model");
+        if (o.contains("splat_axes")) binary_axes = parse_splat_axes(model, text(o, "splat_axes"));
         seconds = integer(o, "timeout_seconds", 0, 0, 604800);
         if (o.contains("project")) {
             request.project = absolute("project");
@@ -293,6 +295,10 @@ struct TrainingJob {
             auto replay = spec;
             replay[options.images.empty() ? "project" : "images"] = root;
             if (!options.model.empty()) replay["model"] = options.model;
+            if (is_binary_splat(options.model)) {
+                replay["splat_axes"] = splat_axes_name(options.binary_axes);
+                report["splat_axes"] = replay["splat_axes"];
+            }
             replay["output_dir"] = output;
             save(output + "/job.json", dump(replay, 2));
             events.open(native_name(output + "/events.jsonl").c_str(), std::ios::binary);
@@ -455,7 +461,7 @@ struct TrainingJob {
                     return 3;
                 }
             } else {
-                doc.open(current);
+                doc.open(current, {}, options.binary_axes);
                 wait(doc, "loading");
             }
             if (options.optimize) {
@@ -475,14 +481,14 @@ struct TrainingJob {
         check();
         if (options.sphere) {
             progress("background");
-            report["background"] = materialize(options.bg, info, current, output, cancel);
+            report["background"] = materialize(options.bg, info, current, options.binary_axes, output, cancel);
             current = output + "/composite.ply";
         }
         report["model"] = current;
         if (hg::ends_with(current, ".ply", hg::insensitive))
             report["ply_coordinate_system"] = "RDF";
         {
-            const auto model = read_splats(current);
+            const auto model = read_splats(current, options.binary_axes);
             report["capture"] = {{"splats", model.count}, {"sh_degree", model.sh_degree},
                 {"bytes", hg::GetFileInfo(current.c_str()).size}};
             if (options.hgs) {
@@ -498,7 +504,7 @@ struct TrainingJob {
         if (options.qa) {
             progress("quality");
             report["quality"] = measure(quality, quality.split == "validation" ? validation : info,
-                current, output, assets, cancel);
+                current, options.binary_axes, output, assets, cancel);
             if (!report["quality"].at("passed").get<bool>()) {
                 report["error"] = "Quality thresholds failed. Inspect the per-view comparisons.";
                 return 3;

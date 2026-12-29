@@ -128,12 +128,13 @@ void check_quality(Quality &quality, const ProjectInfo &info) {
         ensure(v.width * first.height == v.height * first.width, "Use a common aspect ratio for quality views.");
 }
 
-Json measure(const Quality &quality, const ProjectInfo &reference, const Path &input, const Path &output,
+Json measure(const Quality &quality, const ProjectInfo &reference, const Path &input, hg::GaussianSplatAxes axes, const Path &output,
         const Path &assets, const std::atomic<bool> &cancel) {
     const size_t count = std::min(reference.views.size(), size_t(quality.views));
     const int w = quality.width, h = quality.height;
     const auto renders = output + "/renders";
     Json job = {{"input", input}, {"output_dir", renders}, {"width", w}, {"height", h}, {"shots", Json::array()}};
+    if (is_binary_splat(input)) job["splat_axes"] = splat_axes_name(axes);
     std::vector<const ColmapView *> selected;
     for (size_t i = 0; i < count; ++i) {
         const auto &v = reference.views[i * reference.views.size() / count];
@@ -196,11 +197,11 @@ void check_radius(Background &bg, const ProjectInfo &info, const ProjectInfo &va
         std::to_string(minimum) + " project units.");
 }
 
-Json materialize(const Background &bg, const ProjectInfo &info, const Path &input, const Path &output,
+Json materialize(const Background &bg, const ProjectInfo &info, const Path &input, hg::GaussianSplatAxes axes, const Path &output,
         const std::atomic<bool> &cancel) {
     const Vec3 center = xyz(bg.center);
     const float radius = float(bg.radius);
-    auto model = read_splats(input);
+    auto model = read_splats(input, axes);
     const uint32_t count = uint32_t(bg.count);
     ensure(model.count + count <= import_limit(std::max(1u, model.sh_degree)), "Background would exceed the viewer import budget.");
     std::vector<Vec3> normals;

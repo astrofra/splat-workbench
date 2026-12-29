@@ -1,4 +1,5 @@
 #include "render_job.h"
+#include "splat_io.h"
 
 #include <foundation/path_tools.h>
 #include <foundation/string.h>
@@ -143,13 +144,14 @@ Shot parse_shot(const Json &value, const Shot &defaults) {
 
 RenderJob parse_job(const std::string &source, const std::string &base) {
     const auto json = Json::parse(source);
-    fields(json, {"input", "output_dir", "width", "height", "fps", "background", "camera", "clip", "shots"});
+    fields(json, {"input", "splat_axes", "output_dir", "width", "height", "fps", "background", "camera", "clip", "shots"});
     RenderJob job;
     auto absolute = [&](const std::string &path) {
         return hg::IsPathAbsolute(path) ? hg::CleanPath(path) : hg::PathJoin(base, path);
     };
     job.input = text(json, "input");
     if (job.input != "@houseplant") job.input = absolute(job.input);
+    if (json.contains("splat_axes")) job.binary_axes = parse_splat_axes(job.input, text(json, "splat_axes"));
     job.output = absolute(text(json, "output_dir"));
     job.width = integer(json, "width", job.width, 16, 8192);
     job.height = integer(json, "height", job.height, 16, 8192);
