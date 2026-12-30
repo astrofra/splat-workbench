@@ -187,7 +187,8 @@ def video(cwd):
             [ffmpeg, "-hide_banner", "-encoders"], text=True):
         print("Skipping MP4 success check. FFmpeg with libx264 and ffprobe are required.")
         return
-    report = run(cwd, "--render-json", data, VIEWER_FFMPEG=ffmpeg)
+    bundled = sys.platform == "darwin" and (viewer.parent.parent / "Helpers/ffmpeg").is_file()
+    report = run(cwd, "--render-json", data, VIEWER_FFMPEG="" if bundled else ffmpeg)
     movie = report["outputs"][1]["path"]
     stream = json.loads(subprocess.check_output([probe, "-v", "error", "-show_streams", "-of", "json", movie]))["streams"][0]
     assert stream["codec_name"] == "h264" and stream["pix_fmt"] == "yuv420p"

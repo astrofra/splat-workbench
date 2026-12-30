@@ -73,7 +73,7 @@ add_library(viewer_core STATIC src/capture.cpp src/capture.h src/navigation.cpp 
     src/opensplat.cpp src/opensplat.h src/trainer_process.cpp src/trainer_process.h
     src/training_files.cpp src/training_files.h src/training_project.cpp
     src/document.cpp src/document.h src/reducer.cpp src/reducer.h src/splat_io.cpp src/splat_io.h
-    src/work_directory.cpp src/work_directory.h src/display.cpp src/display.h
+    src/work_directory.cpp src/work_directory.h src/recent_files.cpp src/recent_files.h src/display.cpp src/display.h
     src/render_job.cpp src/render_job.h)
 target_include_directories(viewer_core PUBLIC src)
 target_link_libraries(viewer_core PUBLIC hg::engine Threads::Threads)
@@ -107,6 +107,11 @@ else()
 endif()
 if(VIEWER_BUNDLE_OPENSPLAT)
     add_dependencies(${viewer} viewer_opensplat)
+    if(APPLE)
+        include(cmake/StandaloneMac.cmake)
+        target_compile_definitions(${viewer} PRIVATE VIEWER_STANDALONE_MAC)
+        add_dependencies(${viewer} viewer_macos_helpers)
+    endif()
 endif()
 
 if(APPLE)
@@ -194,6 +199,8 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_BINARY_DIR}/truncated.hgs")
     add_executable(navigation_tests tests/navigation_tests.cpp)
     target_link_libraries(navigation_tests PRIVATE viewer_core)
+    add_executable(recent_files_tests tests/recent_files_tests.cpp)
+    target_link_libraries(recent_files_tests PRIVATE viewer_core)
     add_executable(optimization_tests tests/optimization_tests.cpp)
     target_link_libraries(optimization_tests PRIVATE viewer_core)
     add_dependencies(optimization_tests viewer_assets viewer_reducer)
@@ -201,8 +208,9 @@ if(BUILD_TESTING)
         "${asset_dir}/samples/plant.hgs" "${CMAKE_CURRENT_SOURCE_DIR}/assets/samples/plant.splat"
         "${CMAKE_CURRENT_BINARY_DIR}/truncated.hgs" "${CMAKE_CURRENT_BINARY_DIR}")
     set_tests_properties(optimization PROPERTIES TIMEOUT 90)
-    set_target_properties(viewer_tests navigation_tests optimization_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_dir}")
+    set_target_properties(viewer_tests navigation_tests recent_files_tests optimization_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_dir}")
     add_test(NAME navigation COMMAND navigation_tests)
+    add_test(NAME recent_files COMMAND recent_files_tests)
     option(VIEWER_GPU_TESTS "Run the windowed Forward smoke test" OFF)
     if(VIEWER_GPU_TESTS)
         add_test(NAME forward_smoke COMMAND ${viewer} --smoke)

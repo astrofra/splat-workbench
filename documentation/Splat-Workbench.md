@@ -143,7 +143,7 @@ Save this object as `$work/motion.json` and run `"$viewer" --render "$work/motio
 }
 ```
 
-Use increasing keyframes from 0 through `frames - 1` with one camera model. Yaw is unwrapped. The job limit is 100,000 frames at 1–120 fps. Video requires even dimensions and FFmpeg with libx264 on `PATH` or an absolute executable path in `VIEWER_FFMPEG`. Verify the frame count and duration before delivery.
+Use increasing keyframes from 0 through `frames - 1` with one camera model. Yaw is unwrapped. The job limit is 100,000 frames at 1–120 fps. Video jobs require even dimensions. The standalone Mac app includes FFmpeg with libx264. Other builds use FFmpeg on `PATH`. Set `VIEWER_FFMPEG` to an absolute executable path to override either choice. Verify the frame count and duration before delivery.
 
 For more detail, see the [full render contract](https://github.com/astrofra/splat-workbench/blob/main/specifications/RENDER_JOBS.md), [supported file variants](https://github.com/astrofra/splat-workbench/blob/main/specifications/ROADMAP.md#file-formats-in-version-10), [build guide](https://github.com/astrofra/splat-workbench/blob/main/specifications/GUIDE.md#build-on-macos) and [desktop controls](https://github.com/astrofra/splat-workbench/blob/main/specifications/GUIDE.md#controls).
 
@@ -154,7 +154,7 @@ The `--train` command can inspect a reconstruction, prepare a project from photo
 | Operation | Requirements |
 | --- | --- |
 | `inspect`, `evaluate` on an existing project | The viewer can run these modes without OpenSplat. A model for `evaluate` must use the project's coordinates. |
-| `images` input | Python with [PyCOLMAP](#raw-images) for reconstruction. Skip this step when poses and sparse points are available. |
+| `images` input | Python with [PyCOLMAP](#raw-images) for reconstruction, included in the standalone Mac app. Skip this step when poses and sparse points are available. |
 | `train` | Full builds include OpenSplat with MPS on Apple Silicon or CUDA on Windows. A lightweight build can use an absolute path in `VIEWER_OPENSPLAT`. |
 | `quality` or `background` | Undistorted COLMAP cameras. Quality rendering also needs a working Direct3D 11 or Metal session and uses a hidden window. |
 
@@ -249,14 +249,16 @@ For COLMAP, use the project root containing `images/` and the text or binary rec
 
 Use a flat folder of overlapping JPEG or PNG frames with zero-padded names. The viewer sorts names lexicographically. Camera translation, a mostly static scene and texture help reconstruction. A sequence with changing geometry or a stationary rotating camera may fail. When a renderer can supply poses and depth, keep them.
 
-The CMake package includes the reconstruction script. Supply a Python environment with PyCOLMAP for `images` jobs. For example, on Windows, beside the installed executable, run the following commands once per installation.
+The standalone Mac app includes the reconstruction script and its own isolated Python, NumPy and [PyCOLMAP](https://colmap.github.io/pycolmap/) runtime. PyCOLMAP runs the native COLMAP algorithms. The Mac app processes the images locally on the CPU, then OpenSplat can train on Metal or CPU.
+
+On Windows the full installer includes OpenSplat. For `images` jobs, create a Python environment next to the installed executable once per installation.
 
 ```powershell
 python -m venv tools/sfm-env
 & .\tools\sfm-env\Scripts\python.exe -m pip install pycolmap==4.2.1
 ```
 
-Alternatively, set `VIEWER_PYTHON` to the absolute path of an interpreter with PyCOLMAP installed. On macOS an external virtual environment keeps the signed app intact. The search order is the environment override, a local `sfm-env` under Windows `tools` or macOS `Contents/Helpers`, then `python.exe` or `python3` on PATH. The helper uses isolated Python. User site packages and `PYTHONPATH` are ignored.
+Set `VIEWER_PYTHON` to an absolute interpreter path to override the bundled interpreter. Otherwise the app looks for the included PyCOLMAP helper on macOS, a local `sfm-env` under Windows `tools` or macOS `Contents/Helpers`, then `python.exe` or `python3` on PATH. The helper uses isolated Python, ignores user site packages and `PYTHONPATH`, and leaves the signed bundle unchanged.
 
 To calibrate, train and validate in one run, save this job as `train-images.json` beside `frames/` and pass it to `--train`.
 

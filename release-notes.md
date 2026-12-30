@@ -1,3 +1,8 @@
+# [1.3.1] - 2026-12-30
+
+* **File → Open Recent** remembers the last ten distinct captures you opened, even after you quit. Hover over a file to see its full path. Choose **Clear Recent Files** to empty the list.
+* The standalone Apple Silicon app includes FFmpeg for video, OpenSplat for Metal or CPU training, and PyCOLMAP for reconstructing cameras from raw images in training jobs. It runs on macOS 14 or later.
+
 # [1.3.0] - 2026-12-29
 
 ### Saved recordings and exports

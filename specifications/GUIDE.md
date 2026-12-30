@@ -10,7 +10,7 @@ viewer="$PWD/dist/dev/Splat Workbench.app/Contents/MacOS/Splat Workbench"
 "$viewer" --render examples/motion.json
 ```
 
-The [inspection example](../examples/inspect.json) saves five PNGs of Houseplant in `examples/inspection/`. The [motion example](../examples/motion.json) creates a four-second MP4 and a three-frame depth sequence in `examples/motion/`. **Only video needs FFmpeg** with libx264 on `PATH` or an absolute executable path in `VIEWER_FFMPEG`. A hidden GPU window requires a working graphics session. The renderer excludes all UI and uses the exact requested pixel dimensions.
+The [inspection example](../examples/inspect.json) saves five PNGs of Houseplant in `examples/inspection/`. The [motion example](../examples/motion.json) creates a four-second MP4 and a three-frame depth sequence in `examples/motion/`. **Only video needs FFmpeg** with libx264. The standalone Mac app includes it. Other builds use `PATH` or an absolute path in `VIEWER_FFMPEG`. A hidden GPU window requires a working graphics session. The renderer excludes all UI and uses the exact requested pixel dimensions.
 
 To inspect your own file, edit `input` and use a fresh `output_dir` under an existing parent. Paths in a job file resolve relative to that file. For a terminal or a [Codex session](CODEX_SNAPSHOTS.md), pass JSON on standard input and use paths relative to the working directory.
 
@@ -76,6 +76,8 @@ To open a Y-up capture from the command line, run `"$viewer" --splat-axes rub ca
 5. Press **C** to switch between **Original** and **Optimized** at the same viewpoint. You can edit settings and still inspect the last completed result.
 6. Click **Export Optimized As…** or **Export Original As…**. Choose HGS2 to save the exact preview, or Gaussian PLY for float attributes and the antialiasing flag. Choose a new filename. The viewer verifies each export and protects existing files.
 
+**File → Open Recent** lists the ten most recently opened captures, newest first. Each entry shows the filename and its parent folder. Hover over it for the full path. Reopening a capture moves it to the top. The list survives restarts and skips failed opens and the built-in Houseplant sample. Choose **Clear Recent Files** to erase the history without deleting any captures.
+
 File operations use temporary storage. Keep disk space available for the source snapshot, intermediate PLY and HGS2 files. If loading or optimization fails, the last valid capture and result stay available. The [format table](ROADMAP.md#file-formats-in-version-10) lists the supported variants.
 
 ## Controls
@@ -138,7 +140,7 @@ The silent H.264 movie contains the 3D view at 30 fps. It excludes the interface
 
 Use the **Video** menu in a narrow window. The same shortcuts work in both modes. Closing the window during a take stops recording and finishes the export before exit.
 
-Install FFmpeg with `libx264` on `PATH` or set `VIEWER_FFMPEG` to the absolute path of the executable. On macOS, the viewer also looks in `/opt/homebrew/bin` and `/usr/local/bin` when launched from Finder. See [recording details and tests](LIVE_RECORDING.md).
+The standalone Mac build uses its own FFmpeg and x264. Other builds need FFmpeg with `libx264` on `PATH`. Set `VIEWER_FFMPEG` to an absolute path to select another encoder. See [recording details and tests](LIVE_RECORDING.md).
 
 ## Build on macOS
 
@@ -152,7 +154,7 @@ install/
   core-package/    core/gaussian_splatting/ and core/shader/
 ```
 
-For a clean Release build, run [rebuild.sh](../rebuild.sh) from the viewer repository.
+For the standalone Release build, use a native Apple Silicon shell on macOS 14 or newer with Apple Command Line Tools, Python 3.9+, Make and `pkg-config` in addition to the tools above. These are build prerequisites only. Run [rebuild.sh](../rebuild.sh) from the viewer repository.
 
 ```sh
 ./rebuild.sh
@@ -161,7 +163,7 @@ open "dist/dev/Splat Workbench.app"
 
 The script uses the installed SDK, compiles the assets, runs CTest and replaces the development app only after a successful install. Each run uses a fresh directory under `build/`. A failed run keeps that directory for troubleshooting. Use `./rebuild.sh --no-gpu` without a graphical session. Set `HG_DIST` to change the distribution root or use `HG_CPPSDK_PATH`, `HG_ASSETC_PATH` and `HG_CORE_PACKAGE_PATH` for separate locations.
 
-For incremental development, use CMake directly. Pass `-DHG_DIST=/path/to/install` on the first command to select another SDK distribution.
+For a lightweight development build without bundled training, reconstruction or video tools, use `./rebuild.sh --light` or the following CMake commands. Pass `-DHG_DIST=/path/to/install` on the first command to select another SDK distribution.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVIEWER_GPU_TESTS=ON
@@ -175,14 +177,16 @@ The `viewer_assets` target stages the shader sources and project assets in `buil
 
 ### Full build on Apple Silicon
 
-Use a native arm64 shell on macOS 14 or newer with the three matching HARFANG packages above, Git, Python 3, CMake 3.26+, Ninja and Xcode. Select Xcode as the developer directory. Check `xcrun -sdk macosx metal --version`. If Xcode reports that the Metal toolchain is missing, install it with `xcodebuild -downloadComponent MetalToolchain`.
+This is the default for `./rebuild.sh`. The app includes [FFmpeg and x264](../packaging/macos/build-ffmpeg.sh), [OpenSplat](../cmake/OpenSplatMac.cmake) and a private [Python and PyCOLMAP helper](../packaging/macos/stage_sfm.py) for CLI training from raw images. It works offline without installing any of these tools on the user's Mac.
 
 ```sh
 ./rebuild.sh --full
 open "dist/dev/Splat Workbench.app"
 ```
 
-This builds the app from scratch and replaces the development copy after the tests pass. The first run downloads OpenSplat, LibTorch and OpenCV. Subsequent runs reuse verified archives in `build/downloads/`. Set `VIEWER_OPENSPLAT_JOBS` to adjust the parallel compiler jobs (default 3). For a machine without a graphical session, `./rebuild.sh --full --no-gpu` compiles the Metal kernels and exercises training on CPU. Keep using `./rebuild.sh` for the lightweight build.
+The first run downloads pinned dependencies and checks SHA-256 hashes. Later runs reuse the archives from `build/downloads/`. Use `VIEWER_OPENSPLAT_DOWNLOAD_DIR` to provide a prefilled cache and `VIEWER_OPENSPLAT_JOBS` to limit compiler jobs per dependency (default 3).
+
+With the Xcode Metal toolchain, the worker loads `default.metallib`. With Command Line Tools alone, the worker compiles the bundled `gsplat_metal.metal` through Metal at runtime. Both builds support MPS and CPU training. For headless builds use `./rebuild.sh --no-gpu`. This still tests image reconstruction, CPU training and H.264 encoding.
 
 For incremental builds, use the preset instead. Run from the viewer repository.
 
@@ -191,7 +195,7 @@ cmake --workflow --preset macos-arm64-full
 cmake --install build/macos-arm64-full --component viewer
 ```
 
-**File → Create Gaussian Splat…** should show the included engine. Leave **Device** on **Auto** and check for **MPS** in the progress panel. The [installation test](../cmake/CheckInstalled.cmake) relocates the app, checks the worker signature, trains on a tiny synthetic reconstruction and checks the resulting PLY. With GPU tests enabled, it also requires the worker to load its bundled Metal library on MPS. To check discovery and command-line compatibility without training, run
+**File → Create Gaussian Splat…** should show the included engine. Leave **Device** on **Auto** and check for **MPS** in the progress panel. The [installation test](../tests/standalone_macos.py) runs a relocated app with a system-only search path. It reconstructs a synthetic image sequence and trains a PLY on CPU. GPU tests add MPS training and both MP4 recording modes. To check discovery and command-line compatibility without training, run
 
 ```sh
 env -u VIEWER_OPENSPLAT "dist/dev/Splat Workbench.app/Contents/MacOS/Splat Workbench" --check-bundled-trainer
@@ -207,13 +211,13 @@ The script works on a copy of the app in `dist/dev/`. It requires Xcode's comman
 ./notarize.sh --check
 ```
 
-This optional check queries Apple to verify access, signs a temporary copy without a timestamp and tests the extracted ZIP. It leaves the development and release apps unchanged. To submit the build to Apple, run the script without arguments.
+This optional check queries Apple to verify access, signs a temporary copy without a timestamp and tests the extracted ZIP. Use `./notarize.sh --check-local` to skip the Apple access check. It leaves the development and release apps unchanged. To submit the build to Apple, run the script without arguments.
 
 ```sh
 ./notarize.sh
 ```
 
-For full builds the script signs OpenSplat’s libraries and helper bundle before signing the viewer. It repeats the worker probe on the extracted ZIP. The script [signs the nested code and app](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac) with Hardened Runtime and secure timestamps. After [Apple accepts the submission](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow), it staples the ticket to the app, creates a new ZIP and checks the extracted app with Gatekeeper. By default it also runs the Houseplant reduction test. Set `VIEWER_GPU_TESTS=OFF` for a headless launch check.
+The script rejects lightweight and incomplete builds. It signs the native Python extensions, helper libraries, PyCOLMAP, OpenSplat and FFmpeg before the viewer. It runs the standalone tests before submission and again on the extracted release ZIP. The script [signs the nested code and app](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac) with Hardened Runtime and secure timestamps. After [Apple accepts the submission](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow), it staples the ticket to the app, creates a new ZIP and checks the extracted app with Gatekeeper. By default it also runs the Houseplant reduction test. Set `VIEWER_GPU_TESTS=OFF` for a headless launch check.
 
 The verified app, versioned ZIP and SHA-256 checksum go in `dist/`. The signed submission, Apple log and any replaced release files stay under `build/notarization/<submission-id>/`. If waiting is interrupted, keep that directory and run `./notarize.sh --resume <submission-id>` with the ID printed by the script. This reuses the signed copy without another upload.
 

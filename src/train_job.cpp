@@ -107,7 +107,7 @@ Path interpreter() {
     const auto env = [](const char *key) { auto value = std::getenv(key); return value ? Path(value) : Path(); };
     const char delimiter = ':';
     const char *name = "python3";
-    const auto local = hg::PathJoin(application_directory(), "../Helpers/sfm-env/bin/python3");
+    const auto local = hg::PathJoin(application_directory(), "../Helpers/PyCOLMAP.app/Contents/MacOS/python3");
 #endif
     const auto override_path = env("VIEWER_PYTHON");
     if (!override_path.empty()) {
@@ -115,6 +115,10 @@ Path interpreter() {
         return override_path;
     }
     if (hg::IsFile(local.c_str())) return local;
+#ifdef __APPLE__
+    const auto legacy = hg::PathJoin(application_directory(), "../Helpers/sfm-env/bin/python3");
+    if (hg::IsFile(legacy.c_str())) return legacy;
+#endif
     std::istringstream paths(env("PATH"));
     Path dir;
     while (std::getline(paths, dir, delimiter)) {
@@ -324,7 +328,8 @@ struct TrainingJob {
         report["sfm_log"] = output + "/sfm.log";
         std::ofstream log(native_name(output + "/sfm.log").c_str(), std::ios::binary);
         std::string tail;
-        const auto code = trainer_process(interpreter(), {"-I", "-u", "sfm.py"}, work.path, cancel, 0,
+        // Never create bytecode caches inside the signed application.
+        const auto code = trainer_process(interpreter(), {"-I", "-B", "-u", "sfm.py"}, work.path, cancel, 0,
             [&](const char *bytes, size_t n) {
                 log.write(bytes, n);
                 tail.append(bytes, n);

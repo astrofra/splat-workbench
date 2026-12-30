@@ -10,6 +10,8 @@ Splat Workbench uses HARFANG 3D to [view and optimize](specifications/GUIDE.md) 
 
 *[Houseplant by Marcel Padilla](assets/NOTICE.txt), reduced from 113,648 to 50,000 splats.*
 
+Choose **File → Open Recent** to reopen one of your last ten captures. Hover over a filename to see its full path.
+
 Press **V** to [fly through a capture](specifications/GUIDE.md#fly-through-a-capture). Drag to look around and move with **ZQSD** on AZERTY, **WASD** on QWERTY or the arrow keys. Press **V** again to orbit from the same viewpoint.
 
 **File → Create Gaussian Splat…** [trains a Gaussian PLY](specifications/GUIDE.md#train-a-capture) from calibrated images and sparse points. Full builds include OpenSplat with [Metal on Apple Silicon](specifications/GUIDE.md#full-build-on-apple-silicon) or [CUDA on Windows](specifications/WINDOWS.md#full-windows-build-with-cuda). The viewer stays responsive during training.
@@ -19,6 +21,12 @@ The [training CLI for AI agents](documentation/Splat-Workbench.md#training-jobs)
 ## Application version
 
 Edit [version.txt](version.txt) at the repository root. Write one numeric `MAJOR.MINOR.PATCH` value without a `v` prefix. The next build automatically picks it up for the window title, About dialog, macOS app and Windows installer. The [guide generator](res/README.md) reads the same file.
+
+## Rebuild on macOS
+
+Run [`./rebuild.sh`](rebuild.sh) on Apple Silicon to build and test the standalone app in `dist/dev/`. It includes FFmpeg with x264, OpenSplat with Metal and CPU support, and a private Python runtime with [PyCOLMAP](https://colmap.github.io/pycolmap/) for reconstruction from raw images. The app runs on macOS 14 or newer without Homebrew or any separate installations.
+
+Use `./rebuild.sh --light` for a smaller development build. The local [notarization script](specifications/GUIDE.md#notarize-a-macos-release) only accepts standalone builds. See the [build guide](specifications/GUIDE.md#build-on-macos) for build tools and caching.
 
 ## Rebuild on Windows
 
@@ -30,6 +38,6 @@ Run [`make-installer.bat`](make-installer.bat) to create a [Windows installer](s
 
 - A C++14 compiler and CMake 3.26+, plus Ninja for the [macOS build script](rebuild.sh)
 - [HARFANG 4.0 C++ SDK](specifications/INTEGRATION_SDK.md) with Dear ImGui, matching core shaders and the `assetc` toolchain, including `gsplatc` and `gauss_simplify`
-- FFmpeg with libx264 for viewport recording and offline video export
-- Python and PyCOLMAP 4.2.1 for automatic reconstruction from raw image sequences only
+- FFmpeg with libx264 for viewport recording and offline video export (included in the standalone Mac app)
+- Python and PyCOLMAP 4.2.1 for automatic reconstruction from raw image sequences only (included in the standalone Mac app)
 - [OpenSplat](specifications/OPENSPLAT.md) for training, included with `macos-arm64-full` and `windows-x64-full` or supplied separately with the lightweight build

@@ -46,6 +46,17 @@ void hint(const char *text) {
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", text);
 }
 
+// Keep the extension visible and leave the exact, unabridged path in the tooltip.
+std::string recent_label(std::string text, size_t limit) {
+    hg::replace_all(text, "##", "# #"); // ImGui uses ## to start a hidden ID.
+    std::replace(text.begin(), text.end(), '\n', ' ');
+    if (text.size() <= limit) return text;
+    const auto chars = hg::utf8_to_utf32(text);
+    if (chars.size() <= limit) return text;
+    const auto tail = limit / 3;
+    return hg::utf32_to_utf8(chars.substr(0, limit - tail - 3) + U"..." + chars.substr(chars.size() - tail));
+}
+
 void saved_file(const Notice &notice, float left, float right, float center_y, float dpi, Action &action) {
     const float h = ImGui::GetFrameHeight();
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
@@ -673,6 +684,24 @@ Action Interface::draw(Document &doc, hg::SceneGaussianSplatRenderContext &conte
 #endif
             ImGui::BeginDisabled(doc.busy() || recorder.active());
             if (ImGui::MenuItem("Open...", shortcut)) action = Action::open;
+            if (ImGui::BeginMenu("Open Recent", !recent.files().empty())) {
+                const bool compact = size.x < 760 * dpi;
+                int id = 0;
+                for (const auto &path : recent.files()) {
+                    ImGui::PushID(id++);
+                    const auto name = recent_label(hg::CutFilePath(path), compact ? 24 : 44);
+                    const auto folder = recent_label(hg::CutFilePath(hg::rstrip(hg::GetFilePath(path), "/\\")), compact ? 12 : 22);
+                    if (ImGui::MenuItem(name.c_str(), folder.c_str())) {
+                        recent_path = path;
+                        action = Action::open_recent;
+                    }
+                    hint(path.c_str());
+                    ImGui::PopID();
+                }
+                ImGui::Separator();
+                if (ImGui::MenuItem("Clear Recent Files")) recent.clear();
+                ImGui::EndMenu();
+            }
             if (ImGui::MenuItem("Open Houseplant Sample")) action = Action::sample;
             if (ImGui::MenuItem("Create Gaussian Splat...", nullptr, false, doc.recovery_file().empty())) train = true;
             if (ImGui::MenuItem("Export As...", nullptr, false, capture != nullptr)) export_requested = true;

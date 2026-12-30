@@ -6,11 +6,12 @@ set(VIEWER_OPENSPLAT_DOWNLOAD_DIR "${CMAKE_BINARY_DIR}/downloads" CACHE PATH "Ca
 set(VIEWER_OPENSPLAT_JOBS 3 CACHE STRING "Maximum parallel OpenSplat compiler jobs")
 set(deps "${CMAKE_BINARY_DIR}/_deps")
 set(source "${VIEWER_OPENSPLAT_SOURCE_DIR}")
+set(opensplat_revision 2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4)
 set(fetch)
-if(NOT source)
+if(NOT source AND NOT APPLE)
     set(source "${deps}/opensplat-src")
     set(fetch GIT_REPOSITORY https://github.com/WebODM/OpenSplat.git
-        GIT_TAG 2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4
+        GIT_TAG "${opensplat_revision}"
         GIT_SUBMODULES "" UPDATE_DISCONNECTED TRUE)
 endif()
 set(binary "${deps}/opensplat-build")

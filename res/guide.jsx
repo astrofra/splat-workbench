@@ -327,6 +327,6 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       ]
     }
   ],
-  "version": "1.3.0",
+  "version": "1.3.1",
   "stem": "Splat-Workbench"
 });

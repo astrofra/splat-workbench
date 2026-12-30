@@ -278,6 +278,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
     }
 
     Interface ui;
+    if (!options.smoke) ui.recent.load(recent_files_path());
     hg::ImGuiInit(15, program, image_program, [&](ImGuiIO &io) { load_font(io, font, display_scale(window)); });
     ui.set_scale(display_scale(window));
     auto pipeline = hg::CreateForwardPipeline();
@@ -336,6 +337,7 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
         const auto completed = doc.poll(float(w) / h);
         const bool loaded = completed == Operation::opening;
         if (loaded) {
+            if (!options.smoke && doc.path != sample) ui.recent.remember(doc.path);
             hg::SetWindowTitle(window, hg::CutFilePath(doc.path) + " - " + title);
             if (options.smoke) {
                 std::string caption;
@@ -397,6 +399,8 @@ int run(hg::Window *window, const Options &options, const std::string &assets) {
             std::string path;
             if (hg::OpenFileDialog("Open Gaussian Splat", {{"Gaussian splats", "*.hgs;*.ply;*.splat;*.spz"}}, path))
                 pending = path;
+        } else if (action == Action::open_recent) {
+            pending = ui.recent_path;
         } else if (action == Action::locate_trainer) {
             std::string file;
 #ifdef _WIN32

@@ -3,13 +3,14 @@
 #include "document.h"
 #include "display.h"
 #include "recorder.h"
+#include "recent_files.h"
 #include <future>
 
 namespace viewer {
 
 void draw_trackball_guide(const hg::iRect &viewport, const Gesture &pointer, float dpi);
 
-enum class Action { none, open, sample, close, frame, reset, toggle_fly, optimize, export_hgs, export_ply, quit,
+enum class Action { none, open, open_recent, sample, close, frame, reset, toggle_fly, optimize, export_hgs, export_ply, quit,
     locate_trainer, project_folder, training_output, recover_output, record, pause_recording, stop_recording,
     cancel_recording, show_recordings, show_saved_file };
 
@@ -37,6 +38,8 @@ struct Interface {
     bool inspector = true;
     bool inertia = true;
     bool export_ply = false;
+    RecentFiles recent;
+    std::string recent_path;
     TrainingDialog training;
 };
 

@@ -51,7 +51,8 @@ def check(engine, backend):
         result.check_returncode()
         if f"Using {backend}" not in log:
             raise RuntimeError(f"OpenSplat did not use {backend}")
-        if backend == "MPS" and not re.search(r"loaded '.*OpenSplat\.app/Contents/Resources/default\.metallib'", log):
+        if backend == "MPS" and not re.search(
+                r"(?:loaded|loading) '.*OpenSplat\.app/Contents/Resources/(?:default\.metallib|gsplat_metal\.metal)'", log):
             raise RuntimeError("The MPS worker did not load the packaged Metal kernels")
         data = (root / "result.ply").read_bytes()
         header, payload = data.split(b"end_header\n", 1)

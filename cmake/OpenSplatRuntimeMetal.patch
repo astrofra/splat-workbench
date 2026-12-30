@@ -1,0 +1,70 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -154,24 +154,8 @@
+ elseif(GPU_RUNTIME STREQUAL "MPS")
+-    execute_process(COMMAND xcrun -sdk macosx metal --version
+-                    RESULT_VARIABLE METAL_COMPILER_RESULT
+-                    OUTPUT_QUIET ERROR_QUIET)
+-    if(NOT METAL_COMPILER_RESULT EQUAL 0)
+-        message(WARNING "Metal compiler not found, building with CPU support only. "
+-                        "Install Xcode and the Metal toolchain "
+-                        "(xcodebuild -downloadComponent MetalToolchain), then re-run cmake.")
+-        set(GPU_RUNTIME "CPU")
+-    else()
+-        find_library(FOUNDATION_LIBRARY Foundation REQUIRED)
+-        find_library(METAL_FRAMEWORK    Metal      REQUIRED)
+-        find_library(METALKIT_FRAMEWORK MetalKit   REQUIRED)
+-        message(STATUS "Metal framework found")
+-
+-        set(XC_FLAGS -O3)
+-        if(OPENSPLAT_USE_FAST_MATH)
+-            message(STATUS "Fast math optimizations enabled for Metal")
+-
+-            set(XC_FLAGS ${XC_FLAGS} -ffast-math)
+-        endif()
+-        set(USE_MPS ON CACHE BOOL "Use MPS for GPU acceleration")
+-    endif()
++    find_library(FOUNDATION_LIBRARY Foundation REQUIRED)
++    find_library(METAL_FRAMEWORK    Metal      REQUIRED)
++    find_library(METALKIT_FRAMEWORK MetalKit   REQUIRED)
++    message(STATUS "Metal framework found")
++
++    set(USE_MPS ON CACHE BOOL "Use MPS for GPU acceleration")
+ else()
+@@ -245,16 +229,4 @@
+     configure_file(rasterizer/gsplat-metal/gsplat_metal.metal ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/gsplat_metal.metal COPYONLY)
+-    add_custom_command(
+-        OUTPUT ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/default.metallib
+-        COMMAND xcrun -sdk macosx metal    ${XC_FLAGS} -c ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/gsplat_metal.metal -o ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/gsplat_metal.air
+-        COMMAND xcrun -sdk macosx metallib                ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/gsplat_metal.air   -o ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/default.metallib
+-        COMMAND rm -f ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/gsplat_metal.air
+-        COMMAND rm -f ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/gsplat_metal.metal
+-        DEPENDS rasterizer/gsplat-metal/gsplat_metal.metal
+-        COMMENT "Compiling Metal kernels"
+-    )
+-
+-    add_custom_target(
+-        gsplat_metal ALL
+-        DEPENDS ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/default.metallib
+-    )
++    add_custom_target(gsplat_metal ALL
++        DEPENDS ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/gsplat_metal.metal)
+ endif()
+--- a/rasterizer/gsplat-metal/gsplat_metal.mm
++++ b/rasterizer/gsplat-metal/gsplat_metal.mm
+@@ -75,5 +75,7 @@
+     } else {
+-        printf("%s: default.metallib not found, loading from source\n", __func__);
+-
+-        NSString * source_path = [[@ __FILE__ stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"gsplat_metal.metal"];
++        NSString * source_path = [bundle pathForResource:@"gsplat_metal" ofType:@"metal"];
++        if (!source_path) {
++            fprintf(stderr, "Missing gsplat_metal.metal in the OpenSplat bundle.\n");
++            return NULL;
++        }
+         printf("%s: loading '%s'\n", __func__, [source_path UTF8String]);
+@@ -94,3 +96,3 @@
+             metal_library = [ctx->device newLibraryWithSource:src options:options error:&error];
+-            if (error) {
++            if (!metal_library) {
+                 printf("%s: error: %s\n", __func__, [[error description] UTF8String]);

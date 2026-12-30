@@ -10,7 +10,11 @@ if(NOT version MATCHES "^[0-9]+[.][0-9]+[.][0-9]+$")
 endif()
 configure_file("${CMAKE_CURRENT_LIST_DIR}/OpenSplat.plist" "${contents}/Info.plist" @ONLY)
 file(COPY_FILE "${binary}/opensplat" "${contents}/MacOS/opensplat")
-file(COPY_FILE "${binary}/default.metallib" "${contents}/Resources/default.metallib")
+file(REMOVE "${contents}/Resources/default.metallib" "${contents}/Resources/gsplat_metal.metal")
+file(COPY_FILE "${binary}/${kernel}" "${contents}/Resources/${kernel}")
+if(kernel STREQUAL "gsplat_metal.metal")
+    file(COPY_FILE "${CMAKE_CURRENT_LIST_DIR}/OpenSplatRuntimeMetal.patch" "${notices}/OpenSplatRuntimeMetal.patch")
+endif()
 file(CHMOD "${contents}/MacOS/opensplat" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
     GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
 

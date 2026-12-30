@@ -24,7 +24,7 @@ The movie starts at the current 3D viewport size in physical pixels, including H
 
 The default location is `Splat Workbench/Recordings` inside the user's Documents folder. On Windows the viewer uses the system Documents known folder, including redirection. **Video → Open Recordings Folder** opens the folder and selects the last saved file on macOS. The **Saved** message shows the full path when it fits. Click the folder icon or the message to reveal the movie. The name combines the capture stem and local date and time. A numeric suffix avoids collisions.
 
-FFmpeg runs as an external process. Set `VIEWER_FFMPEG` to an absolute path or install it on `PATH`. The macOS application also searches `/opt/homebrew/bin` and `/usr/local/bin`. Both capture modes launch the encoder at the start to detect a missing executable immediately. Only the worker writes to its input pipe.
+FFmpeg runs as a separate process. The standalone Mac app uses `Contents/Helpers/ffmpeg` with statically linked x264. Set `VIEWER_FFMPEG` to an absolute path to override it. Windows and lightweight builds search `PATH`. The lightweight Mac build also searches `/opt/homebrew/bin` and `/usr/local/bin`. Both capture modes launch the encoder at the start to detect a missing executable immediately. Only the worker writes to its input pipe.
 
 | Setting | Value |
 | --- | --- |

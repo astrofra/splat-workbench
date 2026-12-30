@@ -1,4 +1,5 @@
 #include "video.h"
+#include "work_directory.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -34,6 +35,18 @@ Video::Video(const std::string &output, int width, int height, int fps) : file(o
     if (override_path && *override_path && !hg::IsPathAbsolute(program))
         throw std::runtime_error("VIEWER_FFMPEG must be an absolute executable path.");
 #ifdef __APPLE__
+    // Keep an explicit override for custom encoders. Release builds must never
+    // silently use a developer's Homebrew installation in place of the helper.
+    if (program == "ffmpeg") {
+        const auto directory = application_directory();
+        const auto bundled = hg::PathJoin(directory, "../Helpers/ffmpeg");
+        if (!directory.empty() && hg::IsFile(bundled.c_str()))
+            program = bundled;
+#ifdef VIEWER_STANDALONE_MAC
+        else
+            throw std::runtime_error("Bundled FFmpeg is missing. Reinstall Splat Workbench.");
+#endif
+    }
     // Finder launches applications with a PATH that usually excludes Homebrew.
     if (program == "ffmpeg") {
         std::string paths = std::getenv("PATH") ? std::getenv("PATH") : "";

@@ -70,7 +70,9 @@ with tempfile.TemporaryDirectory() as work:
         folder.mkdir()
         existing = folder / "existing.mp4"
         existing.write_bytes(b"untouched")
-        info = record(folder, mode, ffmpeg)
+        # Use the packaged encoder by default and the host tools only to decode.
+        bundled = sys.platform == "darwin" and (viewer.parent.parent / "Helpers/ffmpeg").is_file()
+        info = record(folder, mode, "" if bundled else ffmpeg)
         assert existing.read_bytes() == b"untouched"
         video, = set(folder.iterdir()) - {existing}
         assert video.suffix == ".mp4"

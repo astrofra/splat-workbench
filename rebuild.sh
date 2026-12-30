@@ -1,22 +1,25 @@
 #!/bin/bash
 # Build the viewer from scratch using the already installed HARFANG packages.
 set -euo pipefail
+export LC_ALL=C
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 app="Splat Workbench.app"
 gpu="${VIEWER_GPU_TESTS:-ON}"
-full=OFF
+full=ON
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
     --help|-h)
-        echo "Usage: ./rebuild.sh [--full] [--no-gpu]"
+        echo "Usage: ./rebuild.sh [--full | --light] [--no-gpu]"
         echo "Build Release, run CTest and install dist/dev/$app."
-        echo "Use --full to include OpenSplat with Metal on Apple Silicon."
+        echo "The default includes OpenSplat (Metal and CPU), FFmpeg and PyCOLMAP."
+        echo "Use --light for development only. This build cannot be notarized for release."
         echo "Set HG_DIST to override ../install. Use --no-gpu without a graphical session."
         exit 0 ;;
     --no-gpu) gpu=OFF ;;
     --full) full=ON ;;
+    --light) full=OFF ;;
     *) echo "Unknown argument. See ./rebuild.sh --help." >&2; exit 2 ;;
     esac
     shift
@@ -45,6 +48,10 @@ trap cleanup EXIT
 
 options=("-DVIEWER_BUNDLE_OPENSPLAT=$full")
 if [[ "$full" == ON ]]; then
+    for tool in python3 pkg-config make; do
+        command -v "$tool" >/dev/null || { echo "Missing build tool: $tool" >&2; exit 1; }
+    done
+    options+=("-DCMAKE_OSX_ARCHITECTURES=arm64" "-DCMAKE_OSX_DEPLOYMENT_TARGET=14.0")
     options+=("-DVIEWER_OPENSPLAT_DOWNLOAD_DIR=${VIEWER_OPENSPLAT_DOWNLOAD_DIR:-$root/build/downloads}"
         "-DVIEWER_OPENSPLAT_SOURCE_DIR=${VIEWER_OPENSPLAT_SOURCE_DIR:-}"
         "-DVIEWER_OPENSPLAT_JOBS=${VIEWER_OPENSPLAT_JOBS:-3}")
