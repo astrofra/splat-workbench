@@ -1,6 +1,6 @@
 # Splat Workbench
 
-Splat Workbench uses HARFANG 3D to [view and optimize](specifications/GUIDE.md) 3D Gaussian splats in HGS2, PLY, SPLAT or SPZ format. Compare the original and optimized versions from the same viewpoint, then export to HGS2 or PLY. [JSON render jobs](specifications/RENDER_JOBS.md) automate PNG snapshots, image sequences and H.264 video.
+Splat Workbench uses COLMAP, OpenSplat and HARFANG 3D to [view and optimize](specifications/GUIDE.md) 3D Gaussian splats in HGS2, PLY, SPLAT or SPZ format. Compare the original and optimized versions from the same viewpoint, then export to HGS2 or PLY. [JSON render jobs](specifications/RENDER_JOBS.md) automate PNG snapshots, image sequences and H.264 video.
 
 **[Record a walkthrough](specifications/GUIDE.md#record-a-walkthrough).** Select **Real time** or **Deferred** and click **Record**. Pause to reframe, then resume and click **Stop**. FFmpeg saves a silent 30 fps MP4 at the initial viewport size in `Documents/Splat Workbench/Recordings`. Click the folder icon in the status bar to find the movie.
 
