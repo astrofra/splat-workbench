@@ -30,7 +30,7 @@ Use `./rebuild.sh --light` for a smaller development build. The local [notarizat
 
 ## Rebuild on Windows
 
-Run [`rebuild.bat`](rebuild.bat) for a clean x64 Release build with native COLMAP and OpenSplat with CUDA. The script runs the tests and installs the complete app in `../install/splat-workbench/` beside the HARFANG packages. See the [Windows build guide](specifications/WINDOWS.md#full-windows-build-with-cuda) for prerequisites and path overrides.
+Run [`rebuild.bat`](rebuild.bat) for a clean x64 Release build with native COLMAP, OpenSplat with CUDA and FFmpeg with libx264. The script runs the tests and installs the complete app in `../install/splat-workbench/` beside the HARFANG packages. See the [Windows build guide](specifications/WINDOWS.md#full-windows-build-with-cuda) for prerequisites and path overrides.
 
 Run [`make-installer.bat`](make-installer.bat) to create a [Windows installer](specifications/WINDOWS.md#windows-installer) in `build/package/` with the illustrated PDF guide and Markdown CLI reference.
 
@@ -38,6 +38,6 @@ Run [`make-installer.bat`](make-installer.bat) to create a [Windows installer](s
 
 - A C++14 compiler and CMake 3.26+, plus Ninja for the [macOS build script](rebuild.sh)
 - [HARFANG 4.0 C++ SDK](specifications/INTEGRATION_SDK.md) with Dear ImGui, matching core shaders and the `assetc` toolchain, including `gsplatc` and `gauss_simplify`
-- FFmpeg with libx264 for viewport recording and offline video export (included in the standalone Mac app)
+- FFmpeg with libx264 for viewport recording and offline video export (included in full Windows and macOS builds)
 - [COLMAP 4.2.1](https://github.com/colmap/colmap/tree/4.2.1) for automatic camera reconstruction from raw images. Full macOS and Windows builds include it. No Python installation is needed to run Workbench.
 - [OpenSplat](specifications/OPENSPLAT.md) for training, included with `macos-arm64-full` and `windows-x64-full` or supplied separately with the lightweight build

@@ -133,7 +133,7 @@ cmake --build build/windows-x64-full --config Release --target installer
 
 [Installer.cmake](../packaging/windows/Installer.cmake) uses `PROJECT_VERSION` to configure [install.iss.in](../packaging/windows/install.iss.in). Keep its [AppId](https://jrsoftware.org/inno-setup/documentation/topic_setup_appid.htm) stable across upgrades. Only the installer target requires the [Inno Setup compiler](https://jrsoftware.org/inno-setup/documentation/topic_compilercmdline.htm).
 
-[make_installer.py](../packaging/windows/make_installer.py) installs the Release `viewer` component in a temporary directory. This includes compiled assets, tools, local runtime DLLs, licenses, PDF and Markdown manuals, and OpenSplat when enabled. The script checks required files and publishes the new executable to `build/package/` only after compilation succeeds.
+[MakeInstaller.cmake](../packaging/windows/MakeInstaller.cmake) installs the Release `viewer` component in a temporary directory. This includes compiled assets, tools, local runtime DLLs, licenses, PDF and Markdown manuals, and OpenSplat and COLMAP when enabled. The script checks required files and publishes the new executable to `build/package/` only after compilation succeeds.
 
 Validate installation, upgrade, and removal using the [version 1.0 acceptance checklist](ROADMAP.md#version-10-acceptance-checklist).
 

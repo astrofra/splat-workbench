@@ -50,6 +50,11 @@ else()
     set(resources "${package}")
     set(helper "${package}/tools/gauss_simplify.exe")
     file(GLOB openmp "${package}/tools/vcomp*.dll")
+    file(GLOB_RECURSE python_files RELATIVE "${package}" "${package}/*.py" "${package}/*.pyc"
+        "${package}/*.pyd" "${package}/python*.exe" "${package}/python*.dll")
+    if(python_files)
+        message(FATAL_ERROR "Unexpected Python files in the installation: ${python_files}")
+    endif()
     foreach(ext pdf md)
         set(manual "documentation/Splat-Workbench.${ext}")
         file(SHA256 "${CMAKE_CURRENT_LIST_DIR}/../${manual}" original)
@@ -61,7 +66,8 @@ else()
     if(trainer)
         set(engine "${package}/tools/opensplat/opensplat.exe")
         set(system_path "$ENV{SystemRoot}/System32")
-        foreach(required tools/splat-sfm.exe licenses/COLMAP/COPYING.txt tools/opensplat/opensplat.exe tools/opensplat/torch_cuda.dll
+        foreach(required tools/ffmpeg.exe licenses/FFmpeg/LICENSE licenses/FFmpeg/README.txt
+                tools/splat-sfm.exe licenses/COLMAP/COPYING.txt tools/opensplat/opensplat.exe tools/opensplat/torch_cuda.dll
                 tools/opensplat/opencv_world4110.dll tools/opensplat/cudart64_13.dll licenses/OpenSplat/CUDA-EULA.txt)
             if(NOT EXISTS "${package}/${required}")
                 message(FATAL_ERROR "Missing installed trainer file: ${required}")
@@ -85,8 +91,13 @@ if(trainer AND WIN32)
             message(FATAL_ERROR "Missing installed notice for ${dependency}")
         endif()
     endforeach()
-    set(clean_env "${CMAKE_COMMAND}" -E env --unset=VIEWER_OPENSPLAT --unset=VIEWER_SFM --unset=DYLD_LIBRARY_PATH
-        --unset=DYLD_FALLBACK_LIBRARY_PATH --unset=DYLD_FRAMEWORK_PATH "PATH=${system_path}")
+    set(clean_env "${CMAKE_COMMAND}" -E env --unset=VIEWER_OPENSPLAT --unset=VIEWER_SFM --unset=VIEWER_FFMPEG
+        "PATH=${system_path}")
+    execute_process(COMMAND ${clean_env} "${package}/tools/ffmpeg.exe" -hide_banner -encoders
+        OUTPUT_VARIABLE encoders TIMEOUT 20 COMMAND_ERROR_IS_FATAL ANY)
+    if(NOT encoders MATCHES " libx264 ")
+        message(FATAL_ERROR "The installed FFmpeg lacks libx264.")
+    endif()
     execute_process(COMMAND ${clean_env} "${package}/tools/splat-sfm.exe" --version
         WORKING_DIRECTORY "${scratch}" TIMEOUT 20 COMMAND_ERROR_IS_FATAL ANY)
     execute_process(COMMAND ${clean_env} "${exe}" --check-bundled-trainer

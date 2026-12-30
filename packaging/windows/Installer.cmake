@@ -16,7 +16,7 @@ endif()
 
 configure_file("${CMAKE_CURRENT_LIST_DIR}/install.iss.in" install.iss @ONLY)
 add_custom_target(installer
-    COMMAND python "${CMAKE_CURRENT_LIST_DIR}/make_installer.py" "${CMAKE_COMMAND}"
-        "${CMAKE_CURRENT_BINARY_DIR}" "$<CONFIG>" "$<BOOL:${VIEWER_BUNDLE_OPENSPLAT}>"
+    COMMAND "${CMAKE_COMMAND}" "-Dbuild=${CMAKE_CURRENT_BINARY_DIR}" "-Dconfig=$<CONFIG>"
+        "-Dtrainer=${VIEWER_BUNDLE_OPENSPLAT}" -P "${CMAKE_CURRENT_LIST_DIR}/MakeInstaller.cmake"
     DEPENDS ${viewer}
     COMMENT "Packaging Splat Workbench with Inno Setup" VERBATIM)

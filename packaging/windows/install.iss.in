@@ -19,6 +19,9 @@ OutputBaseFilename=Splat-Workbench-@PROJECT_VERSION@-win64-Setup
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
+[InstallDelete]
+Type: files; Name: "{app}\training\sfm.py"
+
 [Files]
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 

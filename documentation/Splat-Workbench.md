@@ -143,7 +143,7 @@ Save this object as `$work/motion.json` and run `"$viewer" --render "$work/motio
 }
 ```
 
-Use increasing keyframes from 0 through `frames - 1` with one camera model. Yaw is unwrapped. The job limit is 100,000 frames at 1–120 fps. Video jobs require even dimensions. The standalone Mac app includes FFmpeg with libx264. Other builds use FFmpeg on `PATH`. Set `VIEWER_FFMPEG` to an absolute executable path to override either choice. Verify the frame count and duration before delivery.
+Use increasing keyframes from 0 through `frames - 1` with one camera model. Yaw is unwrapped. The job limit is 100,000 frames at 1–120 fps. Video jobs require even dimensions. Full macOS and Windows builds include FFmpeg with libx264. Lightweight builds use FFmpeg on `PATH`. Set `VIEWER_FFMPEG` to an absolute executable path to override either choice. Verify the frame count and duration before delivery.
 
 For more detail, see the [full render contract](https://github.com/astrofra/splat-workbench/blob/main/specifications/RENDER_JOBS.md), [supported file variants](https://github.com/astrofra/splat-workbench/blob/main/specifications/ROADMAP.md#file-formats-in-version-10), [build guide](https://github.com/astrofra/splat-workbench/blob/main/specifications/GUIDE.md#build-on-macos) and [desktop controls](https://github.com/astrofra/splat-workbench/blob/main/specifications/GUIDE.md#controls).
 

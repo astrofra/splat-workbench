@@ -2,7 +2,7 @@
 
 **Target** · Visual Studio 2022, x64, C++14, Release, Direct3D 11. Use a Windows desktop with GPU compute support for rendering tests.
 
-**Verification so far** · Windows x64 Release was built with Visual Studio 2026 and the installed HARFANG 3.4.0 SDK. MSVC compilation, DX11 asset compilation, desktop rendering, relocation and the [OpenSplat training checks](OPENSPLAT.md) passed.
+**Verification** · Splat Workbench 1.4.0 passed all ten CTest checks with Visual Studio 2026 and the HARFANG 4.0.0 SDK. With an empty `PATH`, the extracted portable build registered seven synthetic views with COLMAP 4.2.1, trained with OpenSplat on an RTX 4060 and exported an H.264 video using the bundled FFmpeg.
 
 ## Full Windows build with CUDA
 
@@ -25,7 +25,7 @@ cmake --install build/windows-x64-full --config Release --component viewer
 & ".\dist\windows-x64-full\splat-workbench.exe"
 ```
 
-The first configure downloads the LibTorch 2.10.0 cu130 and OpenCV 4.11.0 archives (about 2 GB) and verifies their SHA-256 hashes. The build checks out OpenSplat 1.2.2 at `2b90bb4` and builds its CUDA executable with Ninja. Keep space for the dependencies, build tree, installation and a temporary copy during the relocation test. The installed trainer adds about 2.7 GB.
+The first configure downloads the LibTorch 2.10.0 cu130, OpenCV 4.11.0 and FFmpeg 9.1 archives (about 2 GB) and verifies their SHA-256 hashes. The build checks out OpenSplat 1.2.2 at `2b90bb4` and builds its CUDA executable with Ninja. Keep space for the dependencies, build tree, installation and a temporary copy during the relocation test. The installed trainer adds about 2.7 GB.
 
 On Visual Studio 2026, CUDA 13.0 needs a compatible host compiler. For example, from the parent workspace, point the trainer at MSVC 14.44 while leaving the viewer on the default toolset. Adjust the toolset path to match the local installation.
 
@@ -39,7 +39,7 @@ ctest --test-dir build/splat-workbench-full -C Release --output-on-failure
 cmake --install build/splat-workbench-full --config Release --component viewer
 ```
 
-The build detects the first GPU's compute capability through `nvidia-smi`. To target another GPU or build on a host without one, set `-DVIEWER_OPENSPLAT_ARCH=89` for an RTX 4060 or supply the appropriate value for the target. Set `VIEWER_OPENSPLAT_JOBS` to limit compiler concurrency (default 3). For offline builds, point `VIEWER_OPENSPLAT_SOURCE_DIR` at a local checkout and `VIEWER_OPENSPLAT_DOWNLOAD_DIR` at a populated archive cache containing `libtorch-cu130.zip`, `libtorch-2.10.0-LICENSE.txt` and `opencv-4.11.0-windows.exe`.
+The build detects the first GPU's compute capability through `nvidia-smi`. To target another GPU or build on a host without one, set `-DVIEWER_OPENSPLAT_ARCH=89` for an RTX 4060 or supply the appropriate value for the target. Set `VIEWER_OPENSPLAT_JOBS` to limit compiler concurrency (default 3). For offline builds, point `VIEWER_OPENSPLAT_SOURCE_DIR` at a local checkout and `VIEWER_OPENSPLAT_DOWNLOAD_DIR` at a populated archive cache containing `libtorch-cu130.zip`, `libtorch-2.10.0-LICENSE.txt`, `opencv-4.11.0-windows.exe`, `ffmpeg-9.1-essentials_build.zip`, `colmap-4.2.1.tar.gz` and `vcpkg-127402f.tar.gz`.
 
 The full build also compiles `tools/splat-sfm.exe` against COLMAP 4.2.1 using C++17, Ninja and a private copy of vcpkg. Static libraries and the worker build are cached under `VIEWER_OPENSPLAT_DOWNLOAD_DIR/colmap-4.2.1`. Set `-DVIEWER_COLMAP_BUILD_DIR=C:/build/sfm` when a shorter path is needed. The first build requires internet access to populate this cache. Notices are under `licenses/COLMAP/`.
 
@@ -47,7 +47,7 @@ Move the entire installation folder together. The viewer finds `tools/opensplat/
 
 ## Windows installer
 
-After `rebuild.bat`, run the following command with Python 3.8+ and [Inno Setup](https://jrsoftware.org/isdl.php) 7 or 6.3+ available on the build PC.
+After `rebuild.bat`, run the following command with [Inno Setup](https://jrsoftware.org/isdl.php) 7 or 6.3+ available on the build PC. CMake stages and packages the application without Python. Python 3 enables additional integration tests during the build.
 
 ```powershell
 .\make-installer.bat
@@ -55,7 +55,7 @@ After `rebuild.bat`, run the following command with Python 3.8+ and [Inno Setup]
 
 The script updates the Release build and writes `build/package/Splat-Workbench-<version>-win64-Setup.exe`. It uses the same `BUILD_DIR` as `rebuild.bat`. To package the full preset instead, set `$env:BUILD_DIR = "build/windows-x64-full"` first. Set `ISCC` to the path of `ISCC.exe` for a custom compiler location. The script also searches `PATH`, the standard installation folders and `out/inno/` for a portable compiler.
 
-Setup installs for the current user. The Start menu contains Workbench and both manuals from `documentation/`. The desktop shortcut is optional. The full build includes the CUDA trainer and requires a compatible NVIDIA driver for training. The included native COLMAP worker processes raw images on the CPU. No Python installation is required to run the app. Video export uses an external FFmpeg executable.
+Setup installs for the current user. The Start menu contains Workbench and both manuals from `documentation/`. The desktop shortcut is optional. The full build includes the CUDA trainer and requires a compatible NVIDIA driver for training. The included native COLMAP worker processes raw images on the CPU. No Python installation is required to run the app. The full build uses `tools/ffmpeg.exe` for video recording and export. The FFmpeg license and build details are in `licenses/FFmpeg/`.
 
 ## Build from a published SDK
 
@@ -118,7 +118,7 @@ This builds the x64 DX11 SDK and AssetC toolchain together, installs the `cppsdk
 
 - [ ] Build from a fresh checkout with just the three installed packages. Confirm the application starts without a console window. Check that the [blue owl eye](ICON.md) appears in Explorer, the title bar and the taskbar. Check that the status bar reports **Forward / Direct3D 11** and that Houseplant submits 113,648 splats.
 - [ ] Run `sdk_and_camera`, `navigation`, `optimization`, `forward_smoke` and `installed_viewer`. The last test moves a clean installation to a path containing spaces and accents, starts it from an unrelated directory and reduces an external `.HGS` file when GPU tests are enabled.
-- [ ] Run `.\dist\windows-x64\splat-workbench.exe --render examples\inspect.json`. Check redirected JSON, foreground bounds, image orientation and GPU readback on DX11. Run `examples\motion.json` with FFmpeg on `PATH` and verify the MP4 and numbered depth frames.
+- [ ] Run `.\dist\windows-x64-full\splat-workbench.exe --render examples\inspect.json`. Check redirected JSON, foreground bounds, image orientation and GPU readback on DX11. Run `examples\motion.json` with the bundled FFmpeg and verify the MP4 and numbered depth frames.
 - [ ] Run GaussSimplify and Uniform on Houseplant. Test cancellation, **C**, HGS2 and PLY export and a Unicode temporary directory. Check that the helper runs without a console window.
 - [ ] Test Explorer, the file picker, drag and drop, and a quoted command-line path. The [Unicode entry point](https://learn.microsoft.com/en-us/windows/win32/learnwin32/winmain--the-application-entry-point) and [argument parser](https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-commandlinetoargvw) pass UTF-8 paths to HARFANG. Check cancellation and invalid files.
 - [ ] Move between 100%, 150% and 200% displays. Verify font size, toolbar hit testing, pan direction and cursor alignment with the [per-monitor DPI manifest](../packaging/windows/viewer.manifest). Verify **I**, **F**, **R** and **Ctrl+O**.

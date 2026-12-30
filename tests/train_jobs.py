@@ -18,6 +18,9 @@ env = dict(os.environ)
 env.pop("VIEWER_OPENSPLAT", None)
 env.pop("VIEWER_SFM", None)
 env["VIEWER_PYTHON"] = "unused-legacy-interpreter"
+if os.name == "nt" and "--bundled" in sys.argv:
+    # Run the viewer and its workers without development tools on PATH.
+    env["PATH"] = str(Path(os.environ["SystemRoot"]) / "System32")
 
 
 def invoke(*args, expected=0, stdin=None):

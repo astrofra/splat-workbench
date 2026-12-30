@@ -92,7 +92,7 @@ The interactive Display selector and batch jobs share the same modes. The diagno
 
 ## Files and automation
 
-Write `<name>.png` for a still, `<name>/000000.png` and subsequent six-digit frames for a sequence, or `<name>.mp4` for a silent H.264 video. Feed opaque RGBA frames to a separate FFmpeg process at constant frame rate, using libx264 and yuv420p. The standalone Mac app includes FFmpeg. Other builds use `PATH`. Set `VIEWER_FFMPEG` to an absolute path to override the encoder. Jobs cannot select an executable. PNG jobs do not require FFmpeg.
+Write `<name>.png` for a still, `<name>/000000.png` and subsequent six-digit frames for a sequence, or `<name>.mp4` for a silent H.264 video. Feed opaque RGBA frames to a separate FFmpeg process at constant frame rate, using libx264 and yuv420p. Full macOS and Windows builds include FFmpeg. Lightweight builds use `PATH`. Set `VIEWER_FFMPEG` to an absolute path to override the encoder. Jobs cannot select an executable. PNG jobs do not require FFmpeg.
 
 The result includes the absolute manifest path, capture statistics and a list of output paths or sequence patterns. The manifest groups frame records under `frames[shot_name]`. Each includes the resolved camera, frame index, time in seconds, submitted count, foreground pixel count and image-space bounds. PNG frames include an absolute `path`. Foreground counts pixels whose red, green or blue value differs from the requested background by more than three 8-bit levels. Bounds use top-left origin and an exclusive right and bottom edge. A null box flags a blank or very low contrast frame for inspection. Keep the final images as the reference when assessing quality.
 

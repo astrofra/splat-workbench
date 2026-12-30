@@ -10,7 +10,7 @@ viewer="$PWD/dist/dev/Splat Workbench.app/Contents/MacOS/Splat Workbench"
 "$viewer" --render examples/motion.json
 ```
 
-The [inspection example](../examples/inspect.json) saves five PNGs of Houseplant in `examples/inspection/`. The [motion example](../examples/motion.json) creates a four-second MP4 and a three-frame depth sequence in `examples/motion/`. **Only video needs FFmpeg** with libx264. The standalone Mac app includes it. Other builds use `PATH` or an absolute path in `VIEWER_FFMPEG`. A hidden GPU window requires a working graphics session. The renderer excludes all UI and uses the exact requested pixel dimensions.
+The [inspection example](../examples/inspect.json) saves five PNGs of Houseplant in `examples/inspection/`. The [motion example](../examples/motion.json) creates a four-second MP4 and a three-frame depth sequence in `examples/motion/`. **Only video needs FFmpeg** with libx264. Full macOS and Windows builds include it. Lightweight builds use `PATH` or an absolute path in `VIEWER_FFMPEG`. A hidden GPU window requires a working graphics session. The renderer excludes all UI and uses the exact requested pixel dimensions.
 
 To inspect your own file, edit `input` and use a fresh `output_dir` under an existing parent. Paths in a job file resolve relative to that file. For a terminal or a [Codex session](CODEX_SNAPSHOTS.md), pass JSON on standard input and use paths relative to the working directory.
 
@@ -140,7 +140,7 @@ The silent H.264 movie contains the 3D view at 30 fps. It excludes the interface
 
 Use the **Video** menu in a narrow window. The same shortcuts work in both modes. Closing the window during a take stops recording and finishes the export before exit.
 
-The standalone Mac build uses its own FFmpeg and x264. Other builds need FFmpeg with `libx264` on `PATH`. Set `VIEWER_FFMPEG` to an absolute path to select another encoder. See [recording details and tests](LIVE_RECORDING.md).
+Full macOS and Windows builds include FFmpeg with libx264. Lightweight builds need FFmpeg with `libx264` on `PATH`. Set `VIEWER_FFMPEG` to an absolute path to select another encoder. See [recording details and tests](LIVE_RECORDING.md).
 
 ## Build on macOS
 
