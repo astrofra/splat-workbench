@@ -13,17 +13,25 @@ if(APPLE)
     set(helper "${package}/${name}.app/Contents/Helpers/gauss_simplify")
     set(openmp "${package}/${name}.app/Contents/Helpers/libomp.dylib")
     if(trainer)
-        foreach(worker OpenSplat PyCOLMAP)
-            execute_process(COMMAND /usr/bin/codesign --verify --deep --strict
-                "${package}/${name}.app/Contents/Helpers/${worker}.app" COMMAND_ERROR_IS_FATAL ANY)
-        endforeach()
-        set(options)
-        if(gpu)
-            list(APPEND options --gpu)
+        execute_process(COMMAND /usr/bin/codesign --verify --deep --strict
+            "${package}/${name}.app/Contents/Helpers/OpenSplat.app" COMMAND_ERROR_IS_FATAL ANY)
+        execute_process(COMMAND /usr/bin/codesign --verify --strict
+            "${package}/${name}.app/Contents/Helpers/splat-sfm" COMMAND_ERROR_IS_FATAL ANY)
+        if(python)
+            set(options)
+            if(gpu)
+                list(APPEND options --gpu)
+            endif()
+            execute_process(COMMAND "${python}" -B "${CMAKE_CURRENT_LIST_DIR}/../tests/standalone_macos.py"
+                "${package}/${name}.app" ${options} WORKING_DIRECTORY "${scratch}"
+                TIMEOUT 240 COMMAND_ERROR_IS_FATAL ANY)
+        else()
+            set(helpers "${package}/${name}.app/Contents/Helpers")
+            execute_process(COMMAND "${helpers}/splat-sfm" --version COMMAND_ERROR_IS_FATAL ANY)
+            execute_process(COMMAND "${helpers}/ffmpeg" -version OUTPUT_QUIET COMMAND_ERROR_IS_FATAL ANY)
+            execute_process(COMMAND "${exe}" --check-bundled-trainer
+                WORKING_DIRECTORY "${scratch}" TIMEOUT 75 COMMAND_ERROR_IS_FATAL ANY)
         endif()
-        execute_process(COMMAND "${python}" -B "${CMAKE_CURRENT_LIST_DIR}/../tests/standalone_macos.py"
-            "${package}/${name}.app" ${options} WORKING_DIRECTORY "${scratch}"
-            TIMEOUT 240 COMMAND_ERROR_IS_FATAL ANY)
     endif()
     execute_process(COMMAND /usr/bin/plutil -extract CFBundleIconFile raw
         "${package}/${name}.app/Contents/Info.plist"
@@ -53,7 +61,7 @@ else()
     if(trainer)
         set(engine "${package}/tools/opensplat/opensplat.exe")
         set(system_path "$ENV{SystemRoot}/System32")
-        foreach(required tools/opensplat/opensplat.exe tools/opensplat/torch_cuda.dll
+        foreach(required tools/splat-sfm.exe licenses/COLMAP/COPYING.txt tools/opensplat/opensplat.exe tools/opensplat/torch_cuda.dll
                 tools/opensplat/opencv_world4110.dll tools/opensplat/cudart64_13.dll licenses/OpenSplat/CUDA-EULA.txt)
             if(NOT EXISTS "${package}/${required}")
                 message(FATAL_ERROR "Missing installed trainer file: ${required}")
@@ -66,7 +74,7 @@ else()
         endif()
     endforeach()
 endif()
-foreach(file sfm.py train.schema.json Splat-Workbench.md train-images.json train-project.json)
+foreach(file train.schema.json Splat-Workbench.md train-images.json train-project.json)
     if(NOT EXISTS "${resources}/training/${file}")
         message(FATAL_ERROR "Missing installed training resource: ${file}")
     endif()
@@ -77,8 +85,10 @@ if(trainer AND WIN32)
             message(FATAL_ERROR "Missing installed notice for ${dependency}")
         endif()
     endforeach()
-    set(clean_env "${CMAKE_COMMAND}" -E env --unset=VIEWER_OPENSPLAT --unset=DYLD_LIBRARY_PATH
+    set(clean_env "${CMAKE_COMMAND}" -E env --unset=VIEWER_OPENSPLAT --unset=VIEWER_SFM --unset=DYLD_LIBRARY_PATH
         --unset=DYLD_FALLBACK_LIBRARY_PATH --unset=DYLD_FRAMEWORK_PATH "PATH=${system_path}")
+    execute_process(COMMAND ${clean_env} "${package}/tools/splat-sfm.exe" --version
+        WORKING_DIRECTORY "${scratch}" TIMEOUT 20 COMMAND_ERROR_IS_FATAL ANY)
     execute_process(COMMAND ${clean_env} "${exe}" --check-bundled-trainer
         WORKING_DIRECTORY "${scratch}" TIMEOUT 75 COMMAND_ERROR_IS_FATAL ANY)
     if(python)

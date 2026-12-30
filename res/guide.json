@@ -135,8 +135,8 @@
       "example_file": "train-images.json",
       "steps": [
         {
-          "title": "Set up PyCOLMAP",
-          "text": "Only jobs with `images` need Python. Install PyCOLMAP 4.2.1 in a virtual environment and set `VIEWER_PYTHON` to the absolute path of its interpreter. If you have camera poses and sparse points, use `project` instead."
+          "title": "Reconstruct the cameras",
+          "text": "Full Mac and Windows builds include COLMAP. Use `images` to estimate camera poses and sparse points from your photos. If you already have a calibrated project, set `project` to its folder."
         },
         {
           "title": "Check camera registration",

@@ -18,7 +18,6 @@
 #include <fstream>
 #include <iostream>
 #include <set>
-#include <sstream>
 #include <stdexcept>
 #include <thread>
 
@@ -94,38 +93,20 @@ Path resources() {
 #endif
 }
 
-Path interpreter() {
+Path reconstruction_worker() {
 #ifdef _WIN32
-    const auto env = [](const char *key) {
-        const auto value = _wgetenv(hg::utf8_to_wchar(key).c_str());
-        return value ? hg::wchar_to_utf8(value) : Path();
-    };
-    const char delimiter = ';';
-    const char *name = "python.exe";
-    const auto local = hg::PathJoin(application_directory(), "tools/sfm-env/Scripts/python.exe");
+    const auto env = _wgetenv(L"VIEWER_SFM");
+    const auto local = hg::PathJoin(application_directory(), "tools/splat-sfm.exe");
+    const auto path = env && *env ? hg::wchar_to_utf8(env) : local;
 #else
-    const auto env = [](const char *key) { auto value = std::getenv(key); return value ? Path(value) : Path(); };
-    const char delimiter = ':';
-    const char *name = "python3";
-    const auto local = hg::PathJoin(application_directory(), "../Helpers/PyCOLMAP.app/Contents/MacOS/python3");
+    const auto env = std::getenv("VIEWER_SFM");
+    const auto local = hg::PathJoin(application_directory(), "../Helpers/splat-sfm");
+    const auto path = env && *env ? Path(env) : local;
 #endif
-    const auto override_path = env("VIEWER_PYTHON");
-    if (!override_path.empty()) {
-        require(hg::IsPathAbsolute(override_path) && hg::IsFile(override_path.c_str()), "Invalid absolute VIEWER_PYTHON path.");
-        return override_path;
-    }
-    if (hg::IsFile(local.c_str())) return local;
-#ifdef __APPLE__
-    const auto legacy = hg::PathJoin(application_directory(), "../Helpers/sfm-env/bin/python3");
-    if (hg::IsFile(legacy.c_str())) return legacy;
-#endif
-    std::istringstream paths(env("PATH"));
-    Path dir;
-    while (std::getline(paths, dir, delimiter)) {
-        const auto file = hg::PathJoin(dir, name);
-        if (hg::IsPathAbsolute(dir) && hg::IsFile(file.c_str())) return file;
-    }
-    throw std::runtime_error("Raw images need Python with pycolmap. Set VIEWER_PYTHON to the interpreter.");
+    if (!hg::IsPathAbsolute(path) || !hg::IsFile(path.c_str()))
+        throw std::runtime_error("Raw images need the native COLMAP worker. Install the full build "
+                                 "or set VIEWER_SFM to the absolute path of splat-sfm.");
+    return path;
 }
 
 struct Options {
@@ -323,18 +304,18 @@ struct TrainingJob {
     void prepare(Options &options) {
         progress("reconstruction");
         WorkDirectory work(output);
-        copy_checked(hg::PathJoin(resources(), "sfm.py"), work.file("sfm.py"), cancel, true);
         save(work.file("request.json"), dump({{"images", options.images}, {"sfm", options.sfm}, {"cpu", options.request.cpu}}));
         report["sfm_log"] = output + "/sfm.log";
         std::ofstream log(native_name(output + "/sfm.log").c_str(), std::ios::binary);
         std::string tail;
-        // Never create bytecode caches inside the signed application.
-        const auto code = trainer_process(interpreter(), {"-I", "-B", "-u", "sfm.py"}, work.path, cancel, 0,
+        const auto code = trainer_process(reconstruction_worker(), {}, work.path, cancel, 0,
             [&](const char *bytes, size_t n) {
                 log.write(bytes, n);
+                log.flush();
                 tail.append(bytes, n);
                 if (tail.size() > 900) tail.erase(0, tail.size() - 900);
             });
+        check();
         if (hg::IsFile(work.file("sfm.json").c_str()))
             report["sfm"] = Json::parse(hg::FileToString(work.file("sfm.json").c_str(), true));
         if (code) throw std::runtime_error("Image reconstruction failed. " + tail);

@@ -154,7 +154,7 @@ install/
   core-package/    core/gaussian_splatting/ and core/shader/
 ```
 
-For the standalone Release build, use a native Apple Silicon shell on macOS 14 or newer with Apple Command Line Tools, Python 3.9+, Make and `pkg-config` in addition to the tools above. These are build prerequisites only. Run [rebuild.sh](../rebuild.sh) from the viewer repository.
+For the standalone Release build, use a native Apple Silicon shell on macOS 14 or newer with Apple Command Line Tools, Make, `pkg-config` and LLVM OpenMP (`brew install libomp`) in addition to the tools above. The packaging tests use Python 3.9+ on the build machine. The app itself contains no Python runtime. Run [rebuild.sh](../rebuild.sh) from the viewer repository.
 
 ```sh
 ./rebuild.sh
@@ -177,14 +177,14 @@ The `viewer_assets` target stages the shader sources and project assets in `buil
 
 ### Full build on Apple Silicon
 
-This is the default for `./rebuild.sh`. The app includes [FFmpeg and x264](../packaging/macos/build-ffmpeg.sh), [OpenSplat](../cmake/OpenSplatMac.cmake) and a private [Python and PyCOLMAP helper](../packaging/macos/stage_sfm.py) for CLI training from raw images. It works offline without installing any of these tools on the user's Mac.
+This is the default for `./rebuild.sh`. The app includes [FFmpeg and x264](../packaging/macos/build-ffmpeg.sh), [OpenSplat](../cmake/OpenSplatMac.cmake) and a [native COLMAP reconstruction worker](../tools/colmap/main.cpp) for CLI training from raw images. It works offline without installing any of these tools on the user's Mac.
 
 ```sh
 ./rebuild.sh --full
 open "dist/dev/Splat Workbench.app"
 ```
 
-The first run downloads pinned dependencies and checks SHA-256 hashes. Later runs reuse the archives from `build/downloads/`. Use `VIEWER_OPENSPLAT_DOWNLOAD_DIR` to provide a prefilled cache and `VIEWER_OPENSPLAT_JOBS` to limit compiler jobs per dependency (default 3).
+The first run downloads pinned dependencies and checks SHA-256 hashes. It builds COLMAP 4.2.1 and its dependencies from source with a private copy of vcpkg, targeting macOS 14. It links the C++17 worker separately from the C++14 viewer. Later runs reuse the archives and the compiled COLMAP tree under `build/downloads/`. Set `VIEWER_COLMAP_BUILD_DIR` to move the worker cache. Use `VIEWER_OPENSPLAT_DOWNLOAD_DIR` to provide a prefilled cache and `VIEWER_OPENSPLAT_JOBS` to limit compiler jobs per dependency (default 3).
 
 With the Xcode Metal toolchain, the worker loads `default.metallib`. With Command Line Tools alone, the worker compiles the bundled `gsplat_metal.metal` through Metal at runtime. Both builds support MPS and CPU training. For headless builds use `./rebuild.sh --no-gpu`. This still tests image reconstruction, CPU training and H.264 encoding.
 
@@ -217,7 +217,7 @@ This optional check queries Apple to verify access, signs a temporary copy witho
 ./notarize.sh
 ```
 
-The script rejects lightweight and incomplete builds. It signs the native Python extensions, helper libraries, PyCOLMAP, OpenSplat and FFmpeg before the viewer. It runs the standalone tests before submission and again on the extracted release ZIP. The script [signs the nested code and app](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac) with Hardened Runtime and secure timestamps. After [Apple accepts the submission](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow), it staples the ticket to the app, creates a new ZIP and checks the extracted app with Gatekeeper. By default it also runs the Houseplant reduction test. Set `VIEWER_GPU_TESTS=OFF` for a headless launch check.
+The script rejects lightweight and incomplete builds. It signs the helper libraries, COLMAP worker, OpenSplat, GaussSimplify and FFmpeg before the viewer. It runs the standalone tests before submission and again on the extracted release ZIP. The script [signs the nested code and app](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac) with Hardened Runtime and secure timestamps. After [Apple accepts the submission](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow), it staples the ticket to the app, creates a new ZIP and checks the extracted app with Gatekeeper. By default it also runs the Houseplant reduction test. Set `VIEWER_GPU_TESTS=OFF` for a headless launch check.
 
 The verified app, versioned ZIP and SHA-256 checksum go in `dist/`. The signed submission, Apple log and any replaced release files stay under `build/notarization/<submission-id>/`. If waiting is interrupted, keep that directory and run `./notarize.sh --resume <submission-id>` with the ID printed by the script. This reuses the signed copy without another upload.
 

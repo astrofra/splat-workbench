@@ -42,7 +42,8 @@ def package(cmake, build, config, trainer):
                     "tools/gauss_simplify.exe", "msvcp140.dll", "tools/vcomp140.dll",
                     "documentation/Splat-Workbench.md", "documentation/Splat-Workbench.pdf"]
         if trainer == "1":
-            required.extend(["tools/opensplat/opensplat.exe", "tools/opensplat/torch_cuda.dll"])
+            required.extend(["tools/opensplat/opensplat.exe", "tools/opensplat/torch_cuda.dll",
+                             "tools/splat-sfm.exe", "licenses/COLMAP/COPYING.txt"])
         for name in required:
             if not (stage / name).is_file():
                 sys.exit(f"Missing installer input: {name}")

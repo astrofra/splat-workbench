@@ -1,4 +1,4 @@
-"""Exercise the training protocol without needing a network, PyCOLMAP or real photos."""
+"""Exercise the training protocol offline with synthetic projects and images."""
 
 import json
 import math
@@ -8,13 +8,16 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 
-from bundled_training import scene
+from bundled_training import make_views, scene
 
 
 exe = str(Path(sys.argv[1]).resolve())
 env = dict(os.environ)
 env.pop("VIEWER_OPENSPLAT", None)
+env.pop("VIEWER_SFM", None)
+env["VIEWER_PYTHON"] = "unused-legacy-interpreter"
 
 
 def invoke(*args, expected=0, stdin=None):
@@ -73,6 +76,56 @@ def evaluate_splat(root, project):
             assert "splat_axes" not in json.loads(Path(result["quality"]["render_job"]).read_bytes())
 
 
+def reconstruct(root):
+    images = root / "Vues de test"
+    make_views(images)
+    spec = dict(images=str(images), mode="prepare", output_dir=str(root / "calibré"),
+                sfm=dict(intrinsics=[420, 420, 256, 192], threads=3, matching="sequential",
+                         overlap=6, stride=2, validation_stride=4))
+    # Interleave invalid images. Only the seven even-indexed views should be read.
+    for i in range(7):
+        (images / f"camera{i}a.png").write_bytes(b"skipped")
+    report = job(spec)
+    stats = report["sfm"]
+    assert stats["images"] == stats["registered"] == 7 and stats["unregistered"] == [], stats
+    assert stats["version"] == "4.2.1" and stats["features_device"] == "CPU"
+    assert stats["points"] > 0 and math.isfinite(stats["reprojection_error_px"])
+    assert stats["validation_images"] == ["camera3.png"]
+    assert Path(report["sfm_log"]).stat().st_size > 0
+    project = Path(report["project"])
+    assert (project / "validation/images/camera3.png").is_file()
+    assert not (project / "images/camera3.png").exists()
+    assert len(list((project / "images").iterdir())) == 6
+    assert not list(project.parent.glob(".splat-workbench-*"))
+    assert sorted(p.name for p in images.iterdir()) == sorted(
+        f"camera{i}{suffix}.png" for i in range(7) for suffix in ("", "a"))
+    bad = job(dict(spec, output_dir=str(root / "few"), sfm={"stride": 10}), 1)
+    assert "at least three" in bad["error"] and not (root / "few/project").exists()
+    # Cancel while COLMAP owns an open database. A partial project must never
+    # become visible and the worker must release all SQLite files before exit.
+    output = root / "cancelled"
+    interrupt = dict(spec, output_dir=str(output), sfm=dict(spec["sfm"], threads=1))
+    with subprocess.Popen([exe, "--train-json", json.dumps(interrupt)], env=env,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+        try:
+            deadline = time.monotonic() + 30
+            while process.poll() is None and time.monotonic() < deadline:
+                if list(output.glob(".splat-workbench-*/features.db")):
+                    (output / "cancel").touch()
+                    break
+                time.sleep(.01)
+            out, err = process.communicate(timeout=20)
+            assert process.returncode == 4 and json.loads(out)["exit_code"] == 4, (out, err)
+        finally:
+            if process.poll() is None:
+                process.kill()
+    assert not (output / "project").exists() and not list(output.glob(".splat-workbench-*"))
+    if os.name != "nt":
+        (images / "outside.png").symlink_to(project / "images/camera1.png")
+        bad = job(dict(spec, output_dir=str(root / "escape")), 1)
+        assert "outside the sequence" in bad["error"]
+
+
 def run(root):
     project = root / "création"
     scene(project)
@@ -104,6 +157,7 @@ def run(root):
     evaluate_splat(root, project)
     if "--bundled" not in sys.argv:
         return
+    reconstruct(root)
     assert info["trainer"]["available"] and info["trainer"]["bundled"]
     trained = job(dict(base, training={"device": "cpu", "iterations": 2, "sh_degree": 1}))
     assert trained["training"]["backend"] == "CPU" and trained["capture"]["splats"] == 256

@@ -41,6 +41,8 @@ cmake --install build/splat-workbench-full --config Release --component viewer
 
 The build detects the first GPU's compute capability through `nvidia-smi`. To target another GPU or build on a host without one, set `-DVIEWER_OPENSPLAT_ARCH=89` for an RTX 4060 or supply the appropriate value for the target. Set `VIEWER_OPENSPLAT_JOBS` to limit compiler concurrency (default 3). For offline builds, point `VIEWER_OPENSPLAT_SOURCE_DIR` at a local checkout and `VIEWER_OPENSPLAT_DOWNLOAD_DIR` at a populated archive cache containing `libtorch-cu130.zip`, `libtorch-2.10.0-LICENSE.txt` and `opencv-4.11.0-windows.exe`.
 
+The full build also compiles `tools/splat-sfm.exe` against COLMAP 4.2.1 using C++17, Ninja and a private copy of vcpkg. Static libraries and the worker build are cached under `VIEWER_OPENSPLAT_DOWNLOAD_DIR/colmap-4.2.1`. Set `-DVIEWER_COLMAP_BUILD_DIR=C:/build/sfm` when a shorter path is needed. The first build requires internet access to populate this cache. Notices are under `licenses/COLMAP/`.
+
 Move the entire installation folder together. The viewer finds `tools/opensplat/opensplat.exe` relative to its own executable. The worker's DLLs live next to it, and notices are under `licenses/OpenSplat/`. No separate trainer installation or global `PATH` changes are needed. See [licensing and distribution](OPENSPLAT.md#licensing-and-distribution) before publishing binaries. The lightweight `windows-x64` preset below keeps training dependencies out of the build.
 
 ## Windows installer
@@ -53,7 +55,7 @@ After `rebuild.bat`, run the following command with Python 3.8+ and [Inno Setup]
 
 The script updates the Release build and writes `build/package/Splat-Workbench-<version>-win64-Setup.exe`. It uses the same `BUILD_DIR` as `rebuild.bat`. To package the full preset instead, set `$env:BUILD_DIR = "build/windows-x64-full"` first. Set `ISCC` to the path of `ISCC.exe` for a custom compiler location. The script also searches `PATH`, the standard installation folders and `out/inno/` for a portable compiler.
 
-Setup installs for the current user. The Start menu contains Workbench and both manuals from `documentation/`. The desktop shortcut is optional. The full build includes the CUDA trainer and requires a compatible NVIDIA driver for training. FFmpeg for video and Python with PyCOLMAP for raw image reconstruction remain optional external tools.
+Setup installs for the current user. The Start menu contains Workbench and both manuals from `documentation/`. The desktop shortcut is optional. The full build includes the CUDA trainer and requires a compatible NVIDIA driver for training. The included native COLMAP worker processes raw images on the CPU. No Python installation is required to run the app. Video export uses an external FFmpeg executable.
 
 ## Build from a published SDK
 

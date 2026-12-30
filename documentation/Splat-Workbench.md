@@ -154,7 +154,7 @@ The `--train` command can inspect a reconstruction, prepare a project from photo
 | Operation | Requirements |
 | --- | --- |
 | `inspect`, `evaluate` on an existing project | The viewer can run these modes without OpenSplat. A model for `evaluate` must use the project's coordinates. |
-| `images` input | Python with [PyCOLMAP](#raw-images) for reconstruction, included in the standalone Mac app. Skip this step when poses and sparse points are available. |
+| `images` input | The [native COLMAP worker](#raw-images), included in full macOS and Windows builds. Skip this step when poses and sparse points are available. |
 | `train` | Full builds include OpenSplat with MPS on Apple Silicon or CUDA on Windows. A lightweight build can use an absolute path in `VIEWER_OPENSPLAT`. |
 | `quality` or `background` | Undistorted COLMAP cameras. Quality rendering also needs a working Direct3D 11 or Metal session and uses a hidden window. |
 
@@ -188,7 +188,7 @@ viewer="$PWD/Splat Workbench.app/Contents/MacOS/Splat Workbench"
 "$viewer" --train job.json > result.json 2> progress.log
 ```
 
-For Python on either platform, set the `VIEWER` environment variable to the absolute path of the executable. Run from a writable folder containing your undistorted COLMAP project in `capture/`. The argument array preserves spaces and quotes. This example requires a GPU and a separate validation set.
+To automate jobs from an optional Python script on either platform, set the `VIEWER` environment variable to the absolute path of the executable. Run from a writable folder containing your undistorted COLMAP project in `capture/`. The argument array preserves spaces and quotes. This example requires a GPU and a separate validation set.
 
 ```python
 import json
@@ -249,16 +249,9 @@ For COLMAP, use the project root containing `images/` and the text or binary rec
 
 Use a flat folder of overlapping JPEG or PNG frames with zero-padded names. The viewer sorts names lexicographically. Camera translation, a mostly static scene and texture help reconstruction. A sequence with changing geometry or a stationary rotating camera may fail. When a renderer can supply poses and depth, keep them.
 
-The standalone Mac app includes the reconstruction script and its own isolated Python, NumPy and [PyCOLMAP](https://colmap.github.io/pycolmap/) runtime. PyCOLMAP runs the native COLMAP algorithms. The Mac app processes the images locally on the CPU, then OpenSplat can train on Metal or CPU.
+Full macOS and Windows builds include a native C++ worker linked with [COLMAP 4.2.1](https://github.com/colmap/colmap/tree/4.2.1). Jobs run locally and work offline. No Python environment, system COLMAP installation or setup step is required. The worker reconstructs cameras on the CPU. OpenSplat can then train on Metal, CUDA or the CPU, depending on the build and job settings.
 
-On Windows the full installer includes OpenSplat. For `images` jobs, create a Python environment next to the installed executable once per installation.
-
-```powershell
-python -m venv tools/sfm-env
-& .\tools\sfm-env\Scripts\python.exe -m pip install pycolmap==4.2.1
-```
-
-Set `VIEWER_PYTHON` to an absolute interpreter path to override the bundled interpreter. Otherwise the app looks for the included PyCOLMAP helper on macOS, a local `sfm-env` under Windows `tools` or macOS `Contents/Helpers`, then `python.exe` or `python3` on PATH. The helper uses isolated Python, ignores user site packages and `PYTHONPATH`, and leaves the signed bundle unchanged.
+For a lightweight development build, set `VIEWER_SFM` to the absolute path of the matching Workbench worker, `Contents/Helpers/splat-sfm` on macOS or `tools/splat-sfm.exe` on Windows. The worker reads Workbench jobs and uses the COLMAP library directly. The standard `colmap` CLI has a different interface.
 
 To calibrate, train and validate in one run, save this job as `train-images.json` beside `frames/` and pass it to `--train`.
 
@@ -277,7 +270,7 @@ To calibrate, train and validate in one run, save this job as `train-images.json
 ```
 
 - `stride` selects every Nth source image starting with the first. The default of 1 keeps all images. `matching` defaults to `sequential` with `overlap` 10. Try `exhaustive` on small, disconnected or unordered sequences. It compares all pairs.
-- `shared_camera` defaults to true. For a known pinhole lens, supply `intrinsics` as `[fx, fy, cx, cy]` in original pixels. Otherwise PyCOLMAP estimates the lens. Defaults are 6 CPU threads and `max_image_size` 2048 for feature extraction. CUDA feature extraction and matching are selected when available in PyCOLMAP unless CPU is forced. The report distinguishes this device from the training backend.
+- `shared_camera` defaults to true. For a known pinhole lens, supply `intrinsics` as `[fx, fy, cx, cy]` in original pixels. Otherwise COLMAP estimates the lens. Defaults are 6 CPU threads and `max_image_size` 2048 for feature extraction. The report records the feature extraction device separately from the training backend.
 - The largest reconstruction wins by registered image count and then sparse point count. `sfm` reports the number of reconstructions, rejected filenames, coverage and mean reprojection error. `min_registered_fraction` defaults to 0.5 of the sampled frames. A rejected reconstruction remains available for diagnosis.
 - Optional `validation_stride` sets aside every Nth registered image in filename order after camera calibration. Those views contribute to structure from motion. OpenSplat and background estimation use only the remaining training frames. At least one validation and three training frames must remain. Without this option, raw projects have only training views. Reuse `report.project` for subsequent trials so that calibration and validation membership stay fixed.
 

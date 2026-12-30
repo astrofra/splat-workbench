@@ -138,8 +138,8 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       "intro": "Place overlapping JPEG or PNG frames in a single `frames/` folder beside `train-images.json`. Move the camera between shots so nearby objects shift against the background. Run `\"$viewer\" --train train-images.json`.",
       "steps": [
         {
-          "title": "Set up PyCOLMAP",
-          "text": "Only jobs with `images` need Python. Install PyCOLMAP 4.2.1 in a virtual environment and set `VIEWER_PYTHON` to the absolute path of its interpreter. If you have camera poses and sparse points, use `project` instead."
+          "title": "Reconstruct the cameras",
+          "text": "Full Mac and Windows builds include COLMAP. Use `images` to estimate camera poses and sparse points from your photos. If you already have a calibrated project, set `project` to its folder."
         },
         {
           "title": "Check camera registration",
@@ -327,6 +327,6 @@ buildViewerGuide(File($.fileName).parent, typeof arguments !== "undefined" && ar
       ]
     }
   ],
-  "version": "1.3.1",
+  "version": "1.4.0",
   "stem": "Splat-Workbench"
 });

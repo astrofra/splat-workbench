@@ -4,7 +4,7 @@
 
 Run [WebODM/OpenSplat](https://github.com/WebODM/OpenSplat) as a local worker process. OpenSplat handles training. HARFANG handles display, optimization and export. A binary Gaussian PLY carries the full set of learned spherical harmonics (SH) into the existing importer.
 
-OpenSplat starts from images with known camera poses, intrinsics and sparse 3D points. The [training CLI](../documentation/Splat-Workbench.md#training-jobs) can run structure from motion with PyCOLMAP before training. The desktop dialog takes a prepared project. An open splat is never used as training input.
+OpenSplat starts from images with known camera poses, intrinsics and sparse 3D points. The [training CLI](../documentation/Splat-Workbench.md#training-jobs) can run structure from motion with the [native COLMAP worker](../tools/colmap/main.cpp) before training. The desktop dialog takes a prepared project. An open splat is never used as training input.
 
 ```text
 Prepared project → working copy → OpenSplat process → result.ply
@@ -144,6 +144,6 @@ Check `capture.splats > 0`, `capture.sh_degree == 1` and zero `blank_frames` in 
 
 The desktop COLMAP preview uses the input model's first pose and vertical field of view when project coordinates are preserved. The image X axis is corrected in the interactive projection. JSON cameras keep project coordinates and the SDK converts the RDF model on load. `--colmap-view <project>` restores this framing for an existing file without invoking OpenSplat. This does not read `--output-cameras`.
 
-**macOS** · The standalone build is tested on a synthetic seven-view image sequence with PyCOLMAP and CPU training. The windowed checks also run two training steps with MPS on a synthetic COLMAP reconstruction and verify the resulting Gaussian PLY.
+**macOS** · The standalone build is tested on a synthetic seven-view image sequence with native COLMAP and CPU training. The windowed checks also run two training steps with MPS on a synthetic COLMAP reconstruction and verify the resulting Gaussian PLY.
 
 **Later extensions** · Evaluate intermediate previews from completed `--save-every` files, resuming from an original [OpenSplat checkpoint](https://github.com/WebODM/OpenSplat/blob/2b90bb46088b9a7e3ca298e5ea64193f9b48c1a4/model.cpp#L874-L912), and viewing poses from `--output-cameras`. A viewer PLY export omits the iteration metadata needed for resume. Camera conversion needs a separate check of axes, intrinsics and scale before using those poses in render jobs.

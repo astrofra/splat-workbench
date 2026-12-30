@@ -1,3 +1,11 @@
+# [1.4.0] - 2026-12-30
+
+### Native camera reconstruction
+
+* Full builds for Apple Silicon and Windows x64 include a native C++ worker linked with COLMAP 4.2.1. You can [prepare a project from photos](documentation/Splat-Workbench.md#raw-images) and train a model offline without installing Python, NumPy or PyCOLMAP.
+* Existing JSON jobs keep the same options, reconstruction statistics and validation split. Camera reconstruction uses the CPU. OpenSplat still supports Metal on Apple Silicon and CUDA on Windows.
+* For lightweight development builds, `VIEWER_SFM` can point to the native Workbench worker. The old `VIEWER_PYTHON` setting is no longer used.
+
 # [1.3.1] - 2026-12-30
 
 * **File → Open Recent** remembers the last ten distinct captures you opened, even after you quit. Hover over a file to see its full path. Choose **Clear Recent Files** to empty the list.

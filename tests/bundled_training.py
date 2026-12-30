@@ -2,6 +2,7 @@
 
 import math
 from pathlib import Path
+import random
 import re
 from struct import pack, iter_unpack
 import subprocess
@@ -12,6 +13,21 @@ import zlib
 
 def chunk(kind, data):
     return pack(">I", len(data)) + kind + data + pack(">I", zlib.crc32(kind + data))
+
+
+def make_views(folder):
+    # Seven views of textured strips at different depths, with known parallax.
+    folder.mkdir()
+    rng = random.Random(92187)
+    header = chunk(b"IHDR", pack(">IIBBBBB", 512, 384, 8, 2, 0, 0, 0))
+    rows = [b"".join(bytes([rng.randrange(256)]) * 6 for _ in range(512)) for _ in range(192)]
+    for frame in range(7):
+        lines = []
+        for y in range(384):
+            left = 3 * frame * (40, 22, 32, 14)[y // 96]
+            lines.append(b"\0" + rows[y // 2][left:left + 3 * 512])
+        payload = chunk(b"IDAT", zlib.compress(b"".join(lines))) + chunk(b"IEND", b"")
+        (folder / f"camera{frame}.png").write_bytes(b"\x89PNG\r\n\x1a\n" + header + payload)
 
 
 def scene(folder):

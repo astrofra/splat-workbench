@@ -30,7 +30,7 @@ cmake -S "%REPO%" -B "%BUILD_DIR%" -A x64 ^
     -DVIEWER_BUNDLE_OPENSPLAT=ON "-DVIEWER_OPENSPLAT_MSVC_DIR=%VIEWER_OPENSPLAT_MSVC_DIR%"
 if errorlevel 1 exit /b %errorlevel%
 
-echo [2/4] Rebuilding Release with OpenSplat and CUDA
+echo [2/4] Rebuilding Release with native COLMAP and OpenSplat CUDA
 cmake --build "%BUILD_DIR%" --config Release --clean-first --parallel "%BUILD_JOBS%"
 if errorlevel 1 exit /b %errorlevel%
 

@@ -4,6 +4,8 @@
 
 **Build the viewer as a standalone C++14 application.** Build and install the HARFANG C++ SDK first. A separate CMake project then links the viewer against the SDK’s installed `hg::` targets. Conversion tools run as separate processes. HARFANG Studio provides the visual reference.
 
+**Version 1.4.0** uses the COLMAP C++ library in a standalone process. Full macOS and Windows builds can reconstruct cameras from images offline without a Python runtime.
+
 **Version 1.3.1** adds a persistent **File → Open Recent** menu for the last ten captures. The default Apple Silicon build bundles OpenSplat, FFmpeg and PyCOLMAP.
 
 **Version 1.3.0** shows the version in the window title. After a recording or model export, the status bar shows the saved path as space allows and provides a folder button at every window size.

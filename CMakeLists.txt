@@ -89,7 +89,6 @@ target_compile_definitions(${viewer} PRIVATE VIEWER_VERSION="${PROJECT_VERSION}"
 set_target_properties(${viewer} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${output_dir}")
 add_dependencies(${viewer} viewer_assets viewer_reducer)
 set(training_files
-    "${CMAKE_CURRENT_SOURCE_DIR}/tools/sfm.py"
     "${CMAKE_CURRENT_SOURCE_DIR}/documentation/Splat-Workbench.md"
     "${CMAKE_CURRENT_SOURCE_DIR}/examples/train.schema.json"
     "${CMAKE_CURRENT_SOURCE_DIR}/examples/train-images.json"
@@ -106,7 +105,8 @@ else()
     install(FILES ${training_files} DESTINATION training COMPONENT viewer)
 endif()
 if(VIEWER_BUNDLE_OPENSPLAT)
-    add_dependencies(${viewer} viewer_opensplat)
+    include(cmake/Colmap.cmake)
+    add_dependencies(${viewer} viewer_opensplat viewer_colmap)
     if(APPLE)
         include(cmake/StandaloneMac.cmake)
         target_compile_definitions(${viewer} PRIVATE VIEWER_STANDALONE_MAC)
@@ -216,11 +216,13 @@ if(BUILD_TESTING)
         add_test(NAME forward_smoke COMMAND ${viewer} --smoke)
         set_tests_properties(forward_smoke PROPERTIES TIMEOUT 45)
     endif()
+    # Python only drives optional integration tests on the build host.
     find_package(Python3 QUIET COMPONENTS Interpreter)
-    if(APPLE AND VIEWER_BUNDLE_OPENSPLAT AND NOT Python3_Interpreter_FOUND)
-        message(FATAL_ERROR "The installed Metal training test requires Python 3.")
-    endif()
+    set(test_python "")
     if(Python3_Interpreter_FOUND)
+        if(NOT APPLE OR Python3_VERSION VERSION_GREATER_EQUAL 3.9)
+            set(test_python "${Python3_EXECUTABLE}")
+        endif()
         add_test(NAME render_jobs COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/render_jobs.py"
             "$<TARGET_FILE:${viewer}>" "$<$<BOOL:${VIEWER_GPU_TESTS}>:--gpu>")
         set_tests_properties(render_jobs PROPERTIES TIMEOUT 150 RUN_SERIAL TRUE)
@@ -237,7 +239,7 @@ if(BUILD_TESTING)
         "-Dbuild=${CMAKE_CURRENT_BINARY_DIR}" "-Dconfig=$<CONFIG>"
         "-Dname=$<TARGET_FILE_NAME:${viewer}>" "-Dgpu=${VIEWER_GPU_TESTS}"
         "-Ddlls=${runtime_files}" "-Dproducts=${products}"
-        "-Dtrainer=${VIEWER_BUNDLE_OPENSPLAT}" "-Dpython=${Python3_EXECUTABLE}"
+        "-Dtrainer=${VIEWER_BUNDLE_OPENSPLAT}" "-Dpython=${test_python}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckInstalled.cmake")
     set_tests_properties(installed_viewer PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE)
 endif()

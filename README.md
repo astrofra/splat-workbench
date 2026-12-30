@@ -24,13 +24,13 @@ Edit [version.txt](version.txt) at the repository root. Write one numeric `MAJOR
 
 ## Rebuild on macOS
 
-Run [`./rebuild.sh`](rebuild.sh) on Apple Silicon to build and test the standalone app in `dist/dev/`. It includes FFmpeg with x264, OpenSplat with Metal and CPU support, and a private Python runtime with [PyCOLMAP](https://colmap.github.io/pycolmap/) for reconstruction from raw images. The app runs on macOS 14 or newer without Homebrew or any separate installations.
+Run [`./rebuild.sh`](rebuild.sh) on Apple Silicon to build and test the standalone app in `dist/dev/`. It includes FFmpeg with x264, OpenSplat with Metal and CPU support, and a [native COLMAP worker](tools/colmap/main.cpp) for reconstruction from raw images. The app runs on macOS 14 or newer without Homebrew or any separate installations.
 
 Use `./rebuild.sh --light` for a smaller development build. The local [notarization script](specifications/GUIDE.md#notarize-a-macos-release) only accepts standalone builds. See the [build guide](specifications/GUIDE.md#build-on-macos) for build tools and caching.
 
 ## Rebuild on Windows
 
-Run [`rebuild.bat`](rebuild.bat) for a clean x64 Release build with OpenSplat and CUDA. The script runs the tests and installs the complete app in `../install/splat-workbench/` beside the HARFANG packages. See the [Windows build guide](specifications/WINDOWS.md#full-windows-build-with-cuda) for prerequisites and path overrides.
+Run [`rebuild.bat`](rebuild.bat) for a clean x64 Release build with native COLMAP and OpenSplat with CUDA. The script runs the tests and installs the complete app in `../install/splat-workbench/` beside the HARFANG packages. See the [Windows build guide](specifications/WINDOWS.md#full-windows-build-with-cuda) for prerequisites and path overrides.
 
 Run [`make-installer.bat`](make-installer.bat) to create a [Windows installer](specifications/WINDOWS.md#windows-installer) in `build/package/` with the illustrated PDF guide and Markdown CLI reference.
 
@@ -39,5 +39,5 @@ Run [`make-installer.bat`](make-installer.bat) to create a [Windows installer](s
 - A C++14 compiler and CMake 3.26+, plus Ninja for the [macOS build script](rebuild.sh)
 - [HARFANG 4.0 C++ SDK](specifications/INTEGRATION_SDK.md) with Dear ImGui, matching core shaders and the `assetc` toolchain, including `gsplatc` and `gauss_simplify`
 - FFmpeg with libx264 for viewport recording and offline video export (included in the standalone Mac app)
-- Python and PyCOLMAP 4.2.1 for automatic reconstruction from raw image sequences only (included in the standalone Mac app)
+- [COLMAP 4.2.1](https://github.com/colmap/colmap/tree/4.2.1) for automatic camera reconstruction from raw images. Full macOS and Windows builds include it. No Python installation is needed to run Workbench.
 - [OpenSplat](specifications/OPENSPLAT.md) for training, included with `macos-arm64-full` and `windows-x64-full` or supplied separately with the lightweight build

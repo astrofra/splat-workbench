@@ -31,14 +31,14 @@ struct Handle {
 };
 
 struct Child {
-    Handle reader, process, job;
+    Handle reader, process;
     bool running = false;
     void launch(const std::string &exe, const std::vector<std::string> &args, const std::string &cwd) {
         const auto program = hg::utf8_to_wchar(exe);
         std::wstring command = L"\"" + program + L"\"";
         // Only fixed switches, local names and validated decimal integers ever follow argv[0].
         for (const auto &arg : args) {
-            if (arg != "-I" && (arg.empty() || arg.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-.") != std::string::npos))
+            if (arg.empty() || arg.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-.") != std::string::npos)
                 throw std::runtime_error("Invalid OpenSplat argument.");
             command += L" " + hg::utf8_to_wchar(arg);
         }
@@ -47,7 +47,7 @@ struct Child {
         input.value = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
         if (input.value == INVALID_HANDLE_VALUE || !CreatePipe(&reader.value, &writer.value, &sa, 0) ||
             !SetHandleInformation(reader.value, HANDLE_FLAG_INHERIT, 0))
-            throw std::runtime_error("Cannot redirect OpenSplat output.");
+            throw std::runtime_error("Cannot redirect worker output.");
         STARTUPINFOEXW si{};
         si.StartupInfo.cb = sizeof(si);
         si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
@@ -60,31 +60,19 @@ struct Child {
         si.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
         const auto directory = hg::utf8_to_wchar(cwd);
         if (!InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &bytes))
-            throw std::runtime_error("Cannot initialize OpenSplat handles.");
+            throw std::runtime_error("Cannot initialize worker handles.");
         PROCESS_INFORMATION pi{};
-        // A Windows venv launcher spawns the actual interpreter. Cancellation must
-        // stop both before the temporary reconstruction directory is removed.
-        const bool python = !args.empty() && args.front() == "-I";
         const bool ok = UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
             handles, sizeof(handles), nullptr, nullptr) &&
             CreateProcessW(program.c_str(), &command[0], nullptr, nullptr, TRUE,
-                EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | (python ? CREATE_SUSPENDED : 0),
+                EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW,
                 nullptr, directory.c_str(), &si.StartupInfo, &pi);
         const auto code = GetLastError();
         DeleteProcThreadAttributeList(si.lpAttributeList);
         if (!ok) throw std::runtime_error("Cannot launch worker. Windows error " + std::to_string(code));
         process.value = pi.hProcess;
-        Handle thread;
-        thread.value = pi.hThread;
+        CloseHandle(pi.hThread);
         running = true;
-        if (python) {
-            job.value = CreateJobObjectW(nullptr, nullptr);
-            JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
-            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-            if (!job.value || !SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)) ||
-                !AssignProcessToJobObject(job.value, process.value) || ResumeThread(thread.value) == DWORD(-1))
-                throw std::runtime_error("Cannot start the reconstruction process group.");
-        }
     }
 
     size_t read_chunk(char *buffer, size_t size) {
@@ -97,25 +85,15 @@ struct Child {
         if (wait == WAIT_TIMEOUT) return false;
         DWORD status = 1;
         if (wait != WAIT_OBJECT_0 || !GetExitCodeProcess(process.value, &status))
-            throw std::runtime_error("Cannot read OpenSplat status.");
+            throw std::runtime_error("Cannot read worker status.");
         running = false;
         code = status;
         return true;
     }
     ~Child() {
         if (running) {
-            if (job.value) TerminateJobObject(job.value, 1);
             TerminateProcess(process.value, 1);
             WaitForSingleObject(process.value, INFINITE);
-            // The launcher can exit while the interpreter still holds SQLite files.
-            if (job.value) {
-                JOBOBJECT_BASIC_ACCOUNTING_INFORMATION stats{};
-                for (int attempt = 0; attempt < 200; ++attempt) {
-                    if (!QueryInformationJobObject(job.value, JobObjectBasicAccountingInformation, &stats,
-                        sizeof(stats), nullptr) || !stats.ActiveProcesses) break;
-                    Sleep(10);
-                }
-            }
         }
     }
 };
@@ -128,7 +106,7 @@ struct Child {
         for (const auto &a : args) argv.push_back(const_cast<char *>(a.c_str()));
         argv.push_back(nullptr);
         int ends[2];
-        if (pipe(ends)) throw std::runtime_error("Cannot redirect OpenSplat output.");
+        if (pipe(ends)) throw std::runtime_error("Cannot redirect worker output.");
         reader = ends[0];
         posix_spawn_file_actions_t actions;
         const bool initialized = !posix_spawn_file_actions_init(&actions);
@@ -143,7 +121,7 @@ struct Child {
             !posix_spawn(&child, exe.c_str(), &actions, nullptr, argv.data(), *_NSGetEnviron());
         if (initialized) posix_spawn_file_actions_destroy(&actions);
         close(ends[1]);
-        if (!ok) throw std::runtime_error("Cannot launch OpenSplat. Check executable permissions.");
+        if (!ok) throw std::runtime_error("Cannot launch worker. Check executable permissions.");
         pid = child;
     }
     size_t read_chunk(char *buffer, size_t size) {
@@ -155,7 +133,7 @@ struct Child {
         const auto result = waitpid(pid, &status, WNOHANG);
         if (!result || (result < 0 && errno == EINTR)) return false;
         pid = -1;
-        if (result < 0) throw std::runtime_error("Cannot wait for OpenSplat.");
+        if (result < 0) throw std::runtime_error("Cannot wait for worker.");
         code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
         return true;
     }

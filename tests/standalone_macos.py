@@ -4,21 +4,17 @@ import argparse
 import json
 import os
 from pathlib import Path
-import random
 import re
-import struct
 import subprocess
 import tempfile
-import zlib
 
-from bundled_training import check as check_training, chunk
+from bundled_training import check as check_training, make_views
 
 
 def check_files(contents):
     helpers = contents / "Helpers"
     worker = helpers / "OpenSplat.app/Contents"
-    sfm = helpers / "PyCOLMAP.app/Contents"
-    for path in (helpers / "ffmpeg", helpers / "gauss_simplify", worker / "MacOS/opensplat", sfm / "MacOS/python3"):
+    for path in (helpers / "ffmpeg", helpers / "gauss_simplify", worker / "MacOS/opensplat", helpers / "splat-sfm"):
         if not path.is_file() or not os.access(path, os.X_OK):
             raise SystemExit(f"Missing executable {path}. Run ./rebuild.sh for a standalone release.")
     if not any((worker / "Resources" / name).is_file() for name in ("default.metallib", "gsplat_metal.metal")):
@@ -26,7 +22,10 @@ def check_files(contents):
     for lib in ("libc10", "libomp", "libtorch", "libtorch_cpu"):
         if not (worker / "Frameworks" / (lib + ".dylib")).is_file():
             raise SystemExit(f"Missing OpenSplat library {lib}")
-    for name in ("FFmpeg", "x264", "NumPy", "Python", "PyCOLMAP", "OpenSplat/OpenSplat",
+    for file in ("COPYING.txt", "VLFeat.txt", "Faiss.txt", "PoseLib.txt", "ceres.txt", "openimageio.txt"):
+        if not (contents / "Resources/licenses/COLMAP" / file).is_file():
+            raise SystemExit(f"Missing COLMAP license for {file}")
+    for name in ("FFmpeg", "x264", "OpenSplat/OpenSplat",
                  "OpenSplat/LibTorch", "OpenSplat/OpenCV", "OpenSplat/OpenMP"):
         if not (contents / "Resources/licenses" / (name + "-LICENSE.txt")).is_file():
             raise SystemExit(f"Missing license for {name}")
@@ -34,6 +33,8 @@ def check_files(contents):
     # Inspect load commands, not LC_ID_DYLIB (the library's own install name).
     files = []
     for path in contents.rglob("*"):
+        if path.suffix in (".py", ".pyc") or path.name.lower().startswith(("python", "pycolmap", "libpython")):
+            raise SystemExit(f"Unexpected Python payload in the application: {path}")
         if path.is_symlink():
             if not path.exists() or not path.resolve().is_relative_to(contents):
                 raise SystemExit(f"Broken or external link: {path}")
@@ -45,21 +46,6 @@ def check_files(contents):
             commands):
         if not path.startswith(("/usr/lib/", "/System/Library/", "@loader_path", "@rpath/", "@executable_path/")):
             raise SystemExit(f"Unbundled dependency: {command} {path}")
-
-
-def make_views(folder):
-    # Seven views of textured strips at different depths, with known parallax.
-    folder.mkdir()
-    rng = random.Random(92187)
-    header = chunk(b"IHDR", struct.pack(">IIBBBBB", 512, 384, 8, 2, 0, 0, 0))
-    rows = [b"".join(bytes([rng.randrange(256)]) * 6 for _ in range(512)) for _ in range(192)]
-    for frame in range(7):
-        lines = []
-        for y in range(384):
-            left = 3 * frame * (40, 22, 32, 14)[y // 96]
-            lines.append(b"\0" + rows[y // 2][left:left + 3 * 512])
-        payload = chunk(b"IDAT", zlib.compress(b"".join(lines))) + chunk(b"IEND", b"")
-        (folder / f"camera{frame}.png").write_bytes(b"\x89PNG\r\n\x1a\n" + header + payload)
 
 
 def exercise(contents, root, gpu):
@@ -77,7 +63,11 @@ def exercise(contents, root, gpu):
                                                text=True, timeout=120))
     if report["training"]["backend"] != "CPU" or not Path(report["trained_ply"]).is_file():
         raise RuntimeError("The bundled reconstruction and CPU training pipeline failed")
-    print("Bundled PyCOLMAP and CPU training passed", report["sfm"]["registered"], "registered views")
+    sfm = report["sfm"]
+    if (sfm["version"] != "4.2.1" or sfm["registered"] != 7 or sfm["features_device"] != "CPU"
+            or sfm["validation_images"] != ["camera4.png"] or report["dataset"]["images"] != 6):
+        raise RuntimeError(f"Unexpected native COLMAP reconstruction: {sfm}")
+    print("Bundled COLMAP and CPU training passed", sfm["registered"], "registered views")
     # Exercise the actual encoder even during a headless release check.
     subprocess.run([helpers / "ffmpeg", "-v", "error", "-f", "rawvideo", "-pixel_format", "rgba",
                     "-video_size", "32x32", "-i", "pipe:0", "-vf", "scale,format=yuv420p,setparams=range=limited",
